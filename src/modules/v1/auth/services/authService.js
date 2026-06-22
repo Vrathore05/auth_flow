@@ -1,0 +1,925 @@
+import Path from "path";
+import Jwt from "jsonwebtoken";
+import { StatusCodes } from "http-status-codes";
+import commonConstants from '~/constants/commonConstants';
+import folderConstants from "~/constants/folderConstants";
+
+/**
+ * creating AuthModel object for access the database 
+ */
+class authService {
+
+    constructor({ authModel, DateTimeUtil, passwordHash, logger, Email, JwtAuthSecurity, commonHelpers }) {
+        this.authModel = authModel;
+        this.DateTimeUtil = DateTimeUtil;
+        this.passwordHash = passwordHash;
+        this.logger = logger;
+        this.Email = Email;
+        this.JwtAuthSecurity = JwtAuthSecurity;
+        this.commonHelpers = commonHelpers;
+    }
+
+
+    /**
+     * update device headers info
+     * @param {*} requestHeader 
+     * @param {*} userData 
+     */
+    async updateHeaderInfo(requestHeader, userQuery = null) {
+        // Prepare objects for resetting header
+        var resetHeadersObj = {
+            'device_token': '',
+            'device_id': ''
+        };
+
+        // Set the where query for device id
+        let wherQuery = requestHeader["device-id"] ? { 'device_id': requestHeader["device-id"] } : {};
+
+        // Set the or where query for device token
+        let orWherQuery = requestHeader["device-token"] ? { 'device_token': requestHeader["device-token"] } : {};
+
+        // Prepare object for updating header
+        var updateHeadersObj = {
+            'device_token': requestHeader["device-token"],
+            'device_id': requestHeader["device-id"],
+            'device_type': requestHeader["device-type"],
+        };
+
+        // reset device id and device token
+        await this.authModel.resetHeader(resetHeadersObj, wherQuery, orWherQuery);
+
+        if (userQuery) {
+            // update device id and device token
+            await this.authModel.updateHeader(updateHeadersObj, userQuery);
+        }
+    }
+
+
+    /*
+    User Normal login 
+    @requestData request body data
+    @requestHeader request header data
+    */
+    async normalLoginService(requestData, requestHeader) {
+        try {
+            // set where condition for check exist a  
+            const where = {
+                'email': requestData.email,
+                'user_type': requestData.user_type
+            };
+
+            // fetch the combination of email and user type
+            let userData = await this.authModel.isEmailExist(where);
+            let organizerData;
+
+            if (!userData) {
+
+                if (requestData.user_type === commonConstants.USER_TYPE.SCANNER) {
+                    // Allow organizer to login in the scanner app
+                    organizerData = await this.authModel.emailExistAsOrganizer(requestData.email);
+
+                    if (!organizerData) {
+                        // user not found response
+                        return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'INVALID_LOGIN_CREDENTIALS');
+                    }
+                } else {
+                    // user not found response
+                    return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'INVALID_LOGIN_CREDENTIALS');
+                }
+                userData = organizerData;
+            }
+
+            // if social user try login with normal login flow
+            userData.password = userData.password === null ? '' : userData.password;
+
+            // match hash password and request body password
+            const isMatch = this.passwordHash.compareSync(requestData.password, userData.password);
+            if (!isMatch) {
+                // return response is password not match
+                return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'INVALID_LOGIN_CREDENTIALS');
+            }
+
+            //return response if user account incavtive 
+            if (userData.status !== commonConstants.STATUS.ACTIVE) {
+                return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'INACTIVE_USER');
+            }
+
+            //return response if user account deleted 
+            if (userData.is_deleted === commonConstants.STATUS.DELETED) {
+                return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'USER_ACCOUNT_DELETED');
+            }
+
+            let userQuery = {
+                'id': userData.id
+            };
+
+            // update device id and device token
+            await this.updateHeaderInfo(requestHeader, userQuery);
+
+            // fetch user details for user login response
+            let userDetail = await this.authModel.fetchLoginResponseDetails(userQuery);
+            //call helper function to get prepare login response
+            const responseData = await this.commonHelpers.getLoginResponse(userDetail);
+            if (!responseData) {
+                // not getting login response due to an unexpected error
+                return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'LOGIN_RESPONSE_NOT_GET');
+            }
+            // return login success response
+            return this.commonHelpers.prepareResponse(StatusCodes.OK, 'SUCCESS', responseData);
+
+        } catch (error) {
+            this.logger.error('Error in normalLoginService:', error);
+            return this.commonHelpers.prepareResponse(StatusCodes.INTERNAL_SERVER_ERROR, 'INTERNAL_ERROR');
+        }
+    }
+
+    /**
+     * register customer user
+     * @param {*} requestHeader 
+     * @param {*} requestData 
+     * @param {*} signupType 
+     * @param {*} cryptPassword 
+     * @param {*} profileImgName 
+     * @returns 
+     */
+    async createCustomerUser(requestHeader, requestData, signupType, cryptPassword = null, profileImgName = null, organizationId = null) {
+        try {
+            const currentTime = this.DateTimeUtil.getCurrentTimeObjForDB();
+
+            // set default user status
+            const defaultUserStatus = organizationId !== null ? 1 : 0;
+
+            // reset device info for default user
+            const deviceId = !defaultUserStatus ? requestHeader["device-id"] : null,
+                deviceToken = !defaultUserStatus ? requestHeader["device-token"] : null;
+
+
+            // prepare customer object
+            const customerDataObj = {
+                'created_at': currentTime,
+                'device_id': deviceId,
+                'device_token': deviceToken,
+                'device_type': requestHeader["device-type"],
+                'email': requestData.email,
+                'first_name': requestData.first_name,
+                'last_name': requestData.last_name,
+                'password': cryptPassword,
+                'signup_type': signupType,
+                'user_image_relative_path': profileImgName,
+                'user_type': commonConstants.USER_TYPE.CUSTOMER,
+                'organization_id': organizationId,
+                'is_default_user': defaultUserStatus
+            };
+
+            let returnUserId = await this.authModel.signupCustomer(customerDataObj);
+            return returnUserId;
+
+        } catch (error) {
+            this.logger.error('Error in createCustomerUser:', error);
+            return this.commonHelpers.prepareResponse(StatusCodes.INTERNAL_SERVER_ERROR, 'INTERNAL_ERROR');
+        }
+    }
+
+
+
+
+    /*
+    User Normal signup 
+    @requestData request body data
+    @requestFiles request files data
+    @requestHeader request header data
+    */
+    async normalSignupService(requestData, requestFiles, requestHeader) {
+        try {
+            const currentTime = this.DateTimeUtil.getCurrentTimeObjForDB();
+
+            // social signup-login functionality
+            if (requestData.social_key && requestData.social_type) {
+
+                if (requestData.social_email) {
+
+                    let where = { 'email': requestData.social_email, 'user_type': requestData.user_type };
+
+                    // fetch the combination of email and user type
+                    let getUserData = await this.authModel.isEmailExist(where);
+
+                    // if not undefined then user account linked as social and loggedin in
+                    if (getUserData !== undefined) {
+                        // user account inactive response
+                        if (getUserData.status !== commonConstants.STATUS.ACTIVE) {
+                            return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'INACTIVE_USER');
+                        }
+
+                        //return response if user account deleted 
+                        if (getUserData.is_deleted === commonConstants.STATUS.DELETED) {
+                            return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'USER_ACCOUNT_DELETED');
+                        }
+
+                        let userQuery = {
+                            'id': getUserData.id
+                        };
+
+                        // update device id and device token
+                        await this.updateHeaderInfo(requestHeader, userQuery)
+
+                        //if social key and social type exist then update else create
+                        let query = {
+                            'social_key': requestData.social_key,
+                            'social_type': requestData.social_type,
+                            'user_type': requestData.user_type
+                        }
+
+                        const socialUserExist = await this.authModel.fetchSocialUserData(query);
+
+                        if (socialUserExist === undefined) {
+                            const userDetailsToInsert = {
+                                'social_email': requestData.social_email,
+                                'social_key': requestData.social_key,
+                                'social_type': requestData.social_type,
+                                'user_id': getUserData.id
+                            }
+                            await this.authModel.createSocialUser(userDetailsToInsert);
+                        } else {
+                            // Prepare details for updating user social account
+                            const userDetailsToUpdate = {
+                                'social_key': requestData.social_key,
+                                'social_email': requestData.social_email,
+                                'social_type': requestData.social_type,
+                                'where_user_id': socialUserExist.user_id,
+                                'where_social_key': requestData.social_key,
+                                'where_social_type': requestData.social_type
+                            }
+                            await this.authModel.updateUserSocialAccount(userDetailsToUpdate);
+                        }
+
+                        const where = { 'id': getUserData.id };
+                        // fetch user details for user login response
+                        let userDetail = await this.authModel.fetchLoginResponseDetails(where);
+
+                        // call helper function for get loginResponse
+                        const responseData = await this.commonHelpers.getLoginResponse(userDetail);
+                        if (!responseData) {
+                            // not getting login response due to an unexpected error
+                            return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'LOGIN_RESPONSE_NOT_GET');
+                        }
+
+                        // set login success response
+                        return this.commonHelpers.prepareResponse(StatusCodes.OK, 'SUCCESS', responseData);
+                    }
+                }
+
+                // check social key exist
+                let query = {
+                    'social_key': requestData.social_key,
+                    'social_type': requestData.social_type,
+                    'user_type': requestData.user_type
+                }
+                const socialUserExist = await this.authModel.fetchSocialUserData(query);
+
+                // if condition true then run social login functionality
+                if (socialUserExist && socialUserExist.user_type == requestData.user_type) {
+                    //return response if user account inactive 
+                    if (socialUserExist.status !== commonConstants.STATUS.ACTIVE) {
+                        return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'INACTIVE_USER');
+                    }
+
+                    //return response if user account deleted 
+                    if (socialUserExist.is_deleted === commonConstants.STATUS.DELETED) {
+                        return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'USER_ACCOUNT_DELETED');
+                    }
+
+                    let userQuery = {
+                        'id': socialUserExist.user_id
+                    };
+                    // update device id and device token
+                    await this.updateHeaderInfo(requestHeader, userQuery);
+
+                    requestData.social_email = requestData.social_email === undefined ? '' : requestData.social_email
+
+                    const updateSocialEmail = {
+                        'social_email': requestData.social_email,
+                        'where_social_key': requestData.social_key,
+                        'where_social_type': requestData.social_type,
+                        'where_user_id': socialUserExist.user_id
+                    }
+                    await this.authModel.updateUserSocialEmail(updateSocialEmail);
+
+                    // fetch user details for user login response
+                    let userDetail = await this.authModel.fetchLoginResponseDetails(userQuery);
+                    // prepare login response
+                    const responseData = await this.commonHelpers.getLoginResponse(userDetail);
+                    if (!responseData) {
+                        // not getting login response due to an unexpected error
+                        return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'LOGIN_RESPONSE_NOT_GET');
+                    }
+
+                    // set login success response
+                    return this.commonHelpers.prepareResponse(StatusCodes.OK, 'SUCCESS', responseData);
+
+                } else { // social signup functionality
+
+                    // reset headers info
+                    await this.updateHeaderInfo(requestHeader);
+
+                    // check staff encrypted details
+                    if (requestData.secret_code) {
+                        const result = await this.checkStaffEncryptedDetails(requestData.secret_code);
+
+                        if (result.status_code === StatusCodes.BAD_REQUEST) {
+                            return result;
+                        }
+
+                        const userType = Number(result.decrypt_data.role) === commonConstants.STAFF_ROLE.SCANNER
+                            ? commonConstants.USER_TYPE.SCANNER
+                            : commonConstants.USER_TYPE.ORGANIZER;
+
+                        if (requestData.user_type !== userType) {
+                            return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'INVALID_USER_TYPE');
+                        }
+
+                        requestData.decrypt_secret_code = result.decrypt_data;
+                        requestData.organizationId = result.organization_id;
+                    }
+
+                    const profileImgName = null; // We do not currently have a parameter for user profile images in the social signup.
+                    requestData.last_name = requestData.last_name === undefined ? null : requestData.last_name;
+                    requestData.email = requestData.social_email === undefined ? '' : requestData.social_email;
+
+                    var userId = "";
+                    // save organizer address breakdown 
+                    if (requestData.user_type === commonConstants.USER_TYPE.ORGANIZER) {
+
+                        const organizerDataObj = {
+                            'address': requestData.address,
+                            'city': requestData.city,
+                            'country': requestData.country,
+                            'device_id': requestHeader["device-id"],
+                            'device_token': requestHeader["device-token"],
+                            'device_type': requestHeader["device-type"],
+                            'email': requestData.email,
+                            'first_name': requestData.first_name,
+                            'last_name': requestData.last_name,
+                            'latitude': requestData.latitude,
+                            'longitude': requestData.longitude,
+                            'postal_code': requestData.postal_code,
+                            'signup_type': commonConstants.SIGNUP_TYPE.SOCIAL,
+                            'state': requestData.state,
+                            'state_code': requestData.state_code,
+                            'user_type': requestData.user_type,
+                            'created_at': currentTime,
+                            'bio': null,
+                            'password': null,
+                            'phone_dial_code': null,
+                            'phone_number': null,
+                            'user_image_relative_path': profileImgName
+                        }
+                        userId = await this.authModel.signupOrganizer(organizerDataObj);
+
+                    } else if (requestData.user_type === commonConstants.USER_TYPE.CUSTOMER) {
+
+                        // create customer
+                        let userPassword = null;
+                        const returnUserId = await this.createCustomerUser(
+                            requestHeader,
+                            requestData,
+                            commonConstants.SIGNUP_TYPE.SOCIAL,
+                            userPassword,
+                            profileImgName
+                        );
+                        userId = returnUserId
+
+                    } else if (requestData.user_type === commonConstants.USER_TYPE.SCANNER) {
+
+                        requestData.signup_type = commonConstants.SIGNUP_TYPE.SOCIAL
+                        // calling createScanner to create scanner
+                        const returnResponse = await this.createScanner(requestData, requestHeader, profileImgName);
+                        userId = returnResponse.userId;
+                    } else {
+                        // invalid user type
+                        return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'INVALID_USER_TYPE');
+                    }
+
+                    // save user's social details
+                    const userDetailsToInsert = {
+                        'social_email': requestData.email,
+                        'social_key': requestData.social_key,
+                        'social_type': requestData.social_type,
+                        'user_id': userId
+                    }
+                    await this.authModel.createSocialUser(userDetailsToInsert);
+
+                    // save organizer details in staff if user does not staff member
+                    if (requestData.user_type === commonConstants.USER_TYPE.ORGANIZER) {
+
+                        requestData.last_name = requestData.last_name === null ? '' : requestData.last_name;
+
+                        let organizationId = 0;
+
+                        if (!requestData.secret_code) {
+                            // save organization data in organization tbl
+                            const organizationObj = {
+                                'organization_name': `${requestData.first_name} ${requestData.last_name}`,
+                                'organizer_id': userId
+                            }
+                            organizationId = await this.authModel.createOrganization(organizationObj)
+
+
+                            // get unique record id
+                            const generateUniqueNumber = await this.commonHelpers.generateUniqueID();
+
+                            let staffRole = '';
+                            // Determine the staff role based on the user type
+                            if (requestData.user_type === commonConstants.USER_TYPE.SCANNER) {
+                                staffRole = commonConstants.STAFF_ROLE.SCANNER;
+                            } else if (requestData.user_type === commonConstants.USER_TYPE.ORGANIZER) {
+                                staffRole = commonConstants.STAFF_ROLE.ORGANIZER;
+                            }
+
+                            // Create staff member object in the staff table
+                            const staffMemberObj = {
+                                'created_at': currentTime,
+                                'created_by': userId,
+                                'email': requestData.email,
+                                'image_relative_path': profileImgName,
+                                'member_user_id': userId,
+                                'name': `${requestData.first_name} ${requestData.last_name}`,
+                                'organization_id': organizationId,
+                                'role': staffRole,
+                                'unique_record_id': generateUniqueNumber
+                            }
+                            await this.authModel.createStaffMember(staffMemberObj);
+
+
+                            /* create a default customer user for organizer */
+                            // set email for default user
+                            requestData.email = `${requestData.first_name}_${requestData.last_name}_default${commonConstants.DEFAULT_USER_EMAIL_POSTFIX}`;
+
+                            // generate random password
+                            let randomPassword = await this.commonHelpers.getRandomPassword();
+                            let cryptPassword = await this.passwordHash.cryptPassword(randomPassword);
+
+                            const returnUserId = await this.createCustomerUser(
+                                requestHeader,
+                                requestData,
+                                commonConstants.SIGNUP_TYPE.NORMAL, //set normal type normal for the default user 
+                                cryptPassword,
+                                profileImgName,
+                                organizationId
+                            );
+
+                            // set default user account inactive
+                            await this.authModel.setUserStatusInactive({ 'user_id': returnUserId });
+
+                        } else {
+
+                            // update user id as a staff member id in staff table
+                            const memberUserObj = {
+                                'uniqueRecordId': requestData.decrypt_secret_code.unique_record_id,
+                                'memberUserId': userId
+                            }
+
+                            await this.authModel.addMemberUserId(memberUserObj);
+                        }
+                    }
+
+                    const userQuery = { 'id': userId };
+                    // fetch user details for user login response
+                    let userDetail = await this.authModel.fetchLoginResponseDetails(userQuery);
+
+                    // prepare login response
+                    const responseData = await this.commonHelpers.getLoginResponse(userDetail);
+                    if (!responseData) {
+                        // not getting login response due to an unexpected error
+                        return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'LOGIN_RESPONSE_NOT_GET');
+                    }
+
+                    // return social signup success response
+                    return this.commonHelpers.prepareResponse(StatusCodes.OK, 'SUCCESS', responseData);
+                }
+
+            } else {
+                // normal signup functionality
+                let wherQuery = { 'email': requestData.email, 'user_type': requestData.user_type };
+                // fetch the combination of email and user type
+                let getUserData = await this.authModel.isEmailExist(wherQuery);
+
+                // if email exist
+                if (getUserData !== undefined) {
+                    return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'EMAIL_EXIST');
+                }
+
+                // reset headers info
+                await this.updateHeaderInfo(requestHeader);
+
+                // check staff encrypted details
+                if (requestData.secret_code) {
+                    const result = await this.checkStaffEncryptedDetails(requestData.secret_code);
+                    if (result.status_code === StatusCodes.BAD_REQUEST) {
+                        return result;
+                    }
+
+                    const userType = Number(result.decrypt_data.role) === commonConstants.STAFF_ROLE.SCANNER
+                        ? commonConstants.USER_TYPE.SCANNER
+                        : commonConstants.USER_TYPE.ORGANIZER;
+
+                    if (requestData.user_type !== userType) {
+                        return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'INVALID_USER_TYPE');
+                    }
+
+                    requestData.decrypt_secret_code = result.decrypt_data;
+                    requestData.organizationId = result.organization_id;
+                }
+
+                let cryptPassword = await this.passwordHash.cryptPassword(requestData.password)
+
+                // upload profile picture
+                let folder, profileImgName = null;
+
+                if (requestFiles) {
+
+                    const profileImage = requestFiles.user_image;
+                    if (profileImage) {
+
+                        //Checking size of image
+                        if (Math.round(profileImage.size) >= commonConstants.IMAGE.MAX_SIZE) {
+                            // set response
+                            return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'PICTURE_SIZE_LIMIT');
+                        }
+
+                        //Checking extention of profile image
+                        const extensionName = Path.extname(profileImage.name).toLowerCase(),
+                            allowedExtention = commonConstants.IMAGE.EXTENSIONS;
+
+                        if (!allowedExtention.includes(extensionName)) {
+                            return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'EXTENTION_FILE');
+                        }
+
+                        folder = requestData.user_type === commonConstants.USER_TYPE.CUSTOMER
+                            ? folderConstants.CUSTOMER.PROFILE
+                            : folderConstants.ORGANIZER.PROFILE;
+                    }
+
+                    if (requestFiles.gallery_img != undefined) {
+
+                        const galleryImages = Array.isArray(requestFiles.gallery_img) ? requestFiles.gallery_img : [requestFiles.gallery_img];
+
+                        // check max upload limit
+                        if (galleryImages.length > commonConstants.UPLOAD.MAX_LIMIT) {
+                            return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'MAX_UPLOAD_LIMIT');
+                        }
+
+                        for (const imageFile of galleryImages) {
+
+
+                            if (Math.round(imageFile.size) >= commonConstants.IMAGE.MAX_SIZE) {
+                                return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'PICTURE_SIZE_LIMIT');
+                            }
+
+                            const extensionName = Path.extname(imageFile.name).toLowerCase(),
+                                allowedExtention = commonConstants.IMAGE.EXTENSIONS;
+
+                            if (!allowedExtention.includes(extensionName)) {
+                                return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'EXTENTION_FILE');
+                            }
+                        }
+                    }
+                }
+                var userId;
+                if (requestData.user_type === commonConstants.USER_TYPE.CUSTOMER) {
+                    // user signup as a customer
+                    const returnUserId = await this.createCustomerUser(
+                        requestHeader,
+                        requestData,
+                        commonConstants.SIGNUP_TYPE.NORMAL,
+                        cryptPassword,
+                        profileImgName
+                    );
+                    userId = returnUserId;
+
+                } else if (requestData.user_type === commonConstants.USER_TYPE.ORGANIZER) {
+                    // user signup as a organizer
+                    const organizerDataObj = {
+                        'address': requestData.address,
+                        'city': requestData.city,
+                        'country': requestData.country,
+                        'device_id': requestHeader["device-id"],
+                        'device_token': requestHeader["device-token"],
+                        'device_type': requestHeader["device-type"],
+                        'email': requestData.email,
+                        'first_name': requestData.first_name,
+                        'last_name': requestData.last_name,
+                        'latitude': requestData.latitude,
+                        'longitude': requestData.longitude,
+                        'postal_code': requestData.postal_code,
+                        'signup_type': commonConstants.SIGNUP_TYPE.NORMAL,
+                        'state': requestData.state,
+                        'state_code': requestData.state_code,
+                        'user_type': commonConstants.USER_TYPE.ORGANIZER,
+                        'created_at': currentTime,
+                        'bio': requestData.bio,
+                        'password': cryptPassword,
+                        'phone_dial_code': requestData.phone_dial_code,
+                        'phone_number': requestData.phone_number,
+                        'user_image_relative_path': profileImgName
+                    }
+
+                    let returnUserId = await this.authModel.signupOrganizer(organizerDataObj);
+                    userId = returnUserId;
+
+                    if (!requestData.secret_code) {
+                        const organizationName = requestData.organization_name;
+                        // save organization data
+                        const organizationObj = {
+                            'organization_name': organizationName,
+                            'organizer_id': userId
+                        }
+                        const organizationId = await this.authModel.createOrganization(organizationObj);
+
+                        //  update organization id in users table for newly register organizer
+                        await this.authModel.setOrganizationIdInUsers(userId, organizationId)
+
+                        // generate unique record id
+                        const generateUniqueNumber = await this.commonHelpers.generateUniqueID();
+
+                        // save main organizer details in staff table
+                        const staffMemberObj = {
+                            'created_at': currentTime,
+                            'created_by': userId,
+                            'email': requestData.email,
+                            'image_relative_path': profileImgName,
+                            'member_user_id': userId,
+                            'name': `${requestData.first_name} ${requestData.last_name}`,
+                            'organization_id': organizationId,
+                            'role': commonConstants.STAFF_ROLE.ORGANIZER,
+                            'unique_record_id': generateUniqueNumber
+                        }
+                        await this.authModel.createStaffMember(staffMemberObj);
+
+
+                        /* create a default customer user for organizer */
+
+                        // create email from organization name for default user, replace space to underscore
+                        let prepareEmail = organizationName.replace(/\s+/g, '_');
+                        requestData.email = `${prepareEmail}${commonConstants.DEFAULT_USER_EMAIL_POSTFIX}`;
+
+                        // generate random password
+                        let randomPassword = await this.commonHelpers.getRandomPassword();
+                        let cryptPassword = await this.passwordHash.cryptPassword(randomPassword);
+
+                        const returnUserId = await this.createCustomerUser(
+                            requestHeader,
+                            requestData,
+                            commonConstants.SIGNUP_TYPE.NORMAL,
+                            cryptPassword,
+                            profileImgName,
+                            organizationId
+                        );
+
+                        // set user account inactive
+                        this.authModel.setUserStatusInactive({ 'user_id': returnUserId });
+
+                    } else {
+                        // update user id as a staff member id in staff table
+                        const memberUserObj = {
+                            'uniqueRecordId': requestData.decrypt_secret_code.unique_record_id,
+                            'memberUserId': userId
+                        }
+
+                        await this.authModel.addMemberUserId(memberUserObj);
+                    }
+
+                } else if (requestData.user_type === commonConstants.USER_TYPE.SCANNER) {
+
+                    requestData.signup_type = commonConstants.SIGNUP_TYPE.NORMAL
+                    // calling create scanner to create scanner
+                    const returnResponse = await this.createScanner(requestData, requestHeader, profileImgName, cryptPassword);
+                    userId = returnResponse.userId;
+
+                } else {
+                    return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'INVALID_USER_TYPE');
+                }
+
+                const userQuery = { 'id': userId };
+                const userDetail = await this.authModel.fetchLoginResponseDetails(userQuery);
+
+                // call helper function for get loginResponse
+                const responseData = await this.commonHelpers.getLoginResponse(userDetail);
+                if (!responseData) {
+                    // not getting login response due to an unexpected error
+                    return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'LOGIN_RESPONSE_NOT_GET');
+                }
+
+                // return signup success response
+                return this.commonHelpers.prepareResponse(StatusCodes.OK, 'SUCCESS', responseData);
+            }
+
+        } catch (error) {
+            this.logger.error('Error in normalSignupService:', error);
+            return this.commonHelpers.prepareResponse(StatusCodes.INTERNAL_SERVER_ERROR, 'INTERNAL_ERROR');
+        }
+    }
+
+    /*
+    forgot password 
+    @requestData request body data
+    @requestHeader request header data
+    */
+    async forgotPasswordService(requestData) {
+        try {
+            const query = {
+                'user_type': requestData.user_type,
+                'email': requestData.email
+            };
+
+            // fetch the combination of email and user type
+            let checkEmail = await this.authModel.isEmailExist(query);
+
+            // return response if email not exist
+            if (!checkEmail) {
+                return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'ACCONUT_NOT_FOUND');
+            }
+
+            //return response if user account incavtive 
+            if (checkEmail.status !== commonConstants.STATUS.ACTIVE) {
+                return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'INACTIVE_USER');
+            }
+
+            //return response if user account deleted 
+            if (checkEmail.is_deleted === commonConstants.STATUS.DELETED) {
+                return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'USER_ACCOUNT_DELETED');
+            }
+
+            const otp = await this.commonHelpers.getOtp();
+            let emailReturn = requestData.skip_email_send ? { 'status': true } : { 'status': false };
+
+            if (!process.env.APP_NAME) {
+                throw new Error('APP_NAME is not defined in the env file');
+            }
+            if (!process.env.SENDING_EMAIL_LOGO_PATH) {
+                throw new Error('SENDING_EMAIL_LOGO_PATH is not defined in the env file');
+            }
+
+            if (!emailReturn.status) {
+                const mailOptions = {
+                    subject: 'Reset Password - ' + process.env.APP_NAME,
+                    to: [{ address: requestData.email }],
+                    template: 'forgotpassword',
+                    context: {
+                        code: otp,
+                        email: requestData.email,
+                        admin_base_url: process.env.SENDING_EMAIL_LOGO_PATH,
+                        app_name: process.env.APP_NAME,
+                        css_file_path: folderConstants.CSS_FILE_PATH
+                    }
+                };
+
+                emailReturn = await this.Email.sendEmail(mailOptions)
+            }
+
+            if (!emailReturn.status) {
+                // set failed response 
+                return {
+                    status_code: StatusCodes.EXPECTATION_FAILED,
+                    code: await this.commonHelpers.getResponseCode('EMAIL_SEND_FAIL')
+                };
+            }
+
+            const updateCode = {
+                'otp': otp,
+                'where_email': requestData.email,
+                'where_user_type': requestData.user_type
+            }
+            await this.authModel.updateForgotCode(updateCode);
+
+            let tokenData = {
+                'user_type': requestData.user_type,
+                'email': requestData.email
+            };
+            // generate token by email and user type and send in response
+            let token = await this.JwtAuthSecurity.generateJwtToken(tokenData);
+            if (token.status === false) {
+                // Failed to generate JWT token
+                return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'CREATE_JWT_TOKEN_FAILED');
+            }
+
+            // set success response 
+            let responseData = { token };
+            return this.commonHelpers.prepareResponse(StatusCodes.OK, 'SUCCESS', responseData);
+
+        } catch (error) {
+            this.logger.error('Error in forgotPasswordService:', error);
+            return this.commonHelpers.prepareResponse(StatusCodes.INTERNAL_SERVER_ERROR, 'INTERNAL_ERROR');
+        }
+    }
+
+    /*
+    Function to verify otp of forgot password email
+    @requestData request body data
+    @requestHeader request header data
+    */
+    async resetPassword(requestData) {
+        try {
+            const decodedData = await this.commonHelpers.verifyJwtTokenData(requestData.token);
+
+            if (!decodedData) {
+                return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'TOKEN_EXPIRE');
+            }
+
+            // check user type
+            if (decodedData.user_type != requestData.user_type) {
+                return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'INVALID_USER_TYPE');
+            }
+
+            const email = decodedData.email,
+                user_type = decodedData.user_type,
+                password = requestData.new_password,
+                code = requestData.code,
+                currentTime = this.DateTimeUtil.getCurrentTimeObjForDB();
+
+            // fetch the combination of email and user type
+            const userData = await this.authModel.isEmailExist({ "email": email, "user_type": user_type });
+
+            // Check if the provided verification code for password reset matches the stored code
+            if (!userData || userData.forgot_pass_code != code) {
+                return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'OTP_NOT_MATCH');
+            }
+
+            // encrypt password
+            const hashPassword = await this.passwordHash.cryptPassword(password);
+
+            // update new password
+            const updateData = {
+                'password': hashPassword,
+                'updated_at': currentTime,
+                'forgot_pass_code': null,
+                'where_email': email,
+                'where_user_type': user_type
+            }
+            let updateResult = await this.authModel.setNewPassword(updateData);
+
+            if (updateResult) {
+                // set success response
+                return this.commonHelpers.prepareResponse(StatusCodes.OK, 'SUCCESS');
+            }
+
+        } catch (error) {
+            this.logger.error('Error in resetPassword:', error);
+            return this.commonHelpers.prepareResponse(StatusCodes.INTERNAL_SERVER_ERROR, 'INTERNAL_ERROR');
+        }
+    }
+
+
+    /**
+     * get profile picture without authentication
+     * @param {*} queryData 
+     * @param {*} paramsData 
+     * @returns 
+     */
+    async getProfileImg(queryData, paramsData) {
+        try {
+            let where = {
+                'email': paramsData.email,
+                'user_type': queryData.user_type
+            };
+
+            let userData = await this.authModel.isEmailExist(where);
+
+            if (!userData) {
+                if (queryData.user_type === commonConstants.USER_TYPE.SCANNER) {
+                    where.user_type = commonConstants.USER_TYPE.ORGANIZER
+                }
+
+                // allow organizer to fetch image from scanner app
+                const isOrganizer = await this.authModel.isEmailExist(where);
+                
+                if (!isOrganizer) {
+                    // set response if email & user type not exist
+                    return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'ACCONUT_NOT_FOUND');
+                }
+
+                userData = isOrganizer;
+            }
+
+            // set profile image path
+            var profileUrl = !userData.user_image_relative_path ||
+                userData.is_deleted === commonConstants.STATUS.DELETED ||
+                userData.status === commonConstants.STATUS.INACTIVE
+                ? folderConstants.DEFAULT.USERS_DEFAULT_IMAGE
+                : userData.user_image_relative_path;
+
+            let responseData = {
+                profile_image: profileUrl
+            }
+
+            // set success response
+            return this.commonHelpers.prepareResponse(StatusCodes.OK, 'SUCCESS', responseData);
+
+        } catch (error) {
+            this.logger.error('Error in getProfileImg:', error);
+            return this.commonHelpers.prepareResponse(StatusCodes.INTERNAL_SERVER_ERROR, 'INTERNAL_ERROR');
+        }
+    }
+
+}
+
+module.exports = authService;
