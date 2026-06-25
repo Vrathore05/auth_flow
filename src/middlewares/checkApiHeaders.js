@@ -18,9 +18,9 @@ const checkApiHeaders = async (req, res, next) => {
     const lastSlashIndex = endPoint.lastIndexOf('/'); // Find the last index of '/'
     let apiEndPoint = endPoint.slice(lastSlashIndex + 1); // Extract substring from the last index
     apiEndPoint = apiEndPoint.toLowerCase();
-    const api_key = commonConstants.API_KEY;
+    const api_key = process.env.API_KEY;
 
-    if (apiEndPoint === 'login' || apiEndPoint === 'signup') {
+    if (apiEndPoint === 'login' || apiEndPoint === 'signup' ) {
 
         const requiredHeaders = [
             { key: "device-id", message: "device id is missing." },

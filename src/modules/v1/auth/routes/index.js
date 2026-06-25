@@ -3,6 +3,7 @@ import { loginValidator } from "!/auth/validators/loginValidator";
 import { signupValidator } from "!/auth/validators/signupValidator";
 import { forgotPasswordValidator } from "!/auth/validators/forgotPasswordValidator";
 import { verifyOtpValidatior } from "!/auth/validators/verifyOtpValidatior";
+import { sendOtpValidator } from "!/auth/validators/sendOtpValidator";
 import commonConstants from '~/constants/commonConstants';
 
 // create object for auth controller routes
@@ -14,13 +15,9 @@ const container = require('~/dependency'),
         checkApiHeaders = container.resolve("checkApiHeaders");
 
 /*
- * create routes for customer normal login method in authController
- */
-auth.post('/customer/login', checkApiHeaders, (req, res, next) => {
-        req.body.user_type = commonConstants.USER_TYPE.CUSTOMER
-        next();
-}, loginValidator, (req, res, next) => { authController.login(req, res, next); });
-
+ * create routes for send OTP method in authController
+*/
+auth.post('/sendOtp', checkApiHeaders, sendOtpValidator, (req, res, next) => { authController.sendOtp(req, res, next); });
 
 /*
  * create route for customer normal signup method in authController

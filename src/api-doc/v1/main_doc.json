@@ -26,12 +26,14 @@
         },
         {
             "AccessToken": []
-        },
-        {
-            "RefreshToken": []
         }
     ],
     "paths": {
+        "/sendOtp": {
+            "post": {
+                "$ref": "././auth/authPath.json#/components/send-otp"
+            }
+        },
         "/customer/signUp": {
             "post": {
                 "$ref": "././auth/authPath.json#/components/customer-signup"

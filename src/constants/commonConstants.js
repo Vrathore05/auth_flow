@@ -21,6 +21,10 @@ const commonConstants = {
         ACTIVE: 1,
         DELETED: 1,
         NOT_DELETED: 0,
+        YES: 1,
+        NO: 0,
+        STRING_TRUE: "true",
+        STRING_FALSE: "false"
     },
     DEVICE_TYPE: {
         ANDROID: 1,
@@ -50,8 +54,18 @@ const commonConstants = {
         SECRET_KEY: process.env.STRIPE_SECRET_KEY
     },
     JWT_SECRET_KEY: process.env.JWT_SECRET_KEY,
-    API_KEY: process.env.API_KEY,
+    API_KEYS: process.env.API_KEY,
     CRYPTO_SECRET_KEY: process.env.CRYPTO_SECRET_KEY,
-    HEX: process.env.HEX
+    HEX: process.env.HEX,
+    OTP_TYPE: {
+        EMAIL: 'email',
+        PHONE: 'phone'
+    },
+    STATIC_OTP_CODE: process.env.STATIC_OTP_CODE || '123456',
+    VERIFICATION_STEPS: {
+        SIGNUP: 'signUp',
+        FORGOT_PASSWORD: 'forgotPassword',
+        LOGIN: 'login'
+    }
 };
 export default commonConstants;

@@ -5,6 +5,12 @@ class authController {
         this.responseHandler = responseHandler
     }
 
+    // send OTP controller
+    async sendOtp(req, res, next) {
+        const returnData = await this.authService.sendOtpService(req.body);
+        await this.responseHandler.handleServiceResponse(req, res, returnData);
+    }
+
     // login controller
     async login(req, res, next) {
         const returnData = await this.authService.normalLoginService(req.body, req.headers);

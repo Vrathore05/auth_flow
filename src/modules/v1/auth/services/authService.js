@@ -3,13 +3,15 @@ import Jwt from "jsonwebtoken";
 import { StatusCodes } from "http-status-codes";
 import commonConstants from '~/constants/commonConstants';
 import folderConstants from "~/constants/folderConstants";
+import tableConstants from "~/constants/tableConstants";
+
 
 /**
  * creating AuthModel object for access the database 
  */
 class authService {
 
-    constructor({ authModel, DateTimeUtil, passwordHash, logger, Email, JwtAuthSecurity, commonHelpers }) {
+    constructor({ authModel, DateTimeUtil, passwordHash, logger, Email, JwtAuthSecurity, commonHelpers, twilioTextMessage }) {
         this.authModel = authModel;
         this.DateTimeUtil = DateTimeUtil;
         this.passwordHash = passwordHash;
@@ -17,7 +19,166 @@ class authService {
         this.Email = Email;
         this.JwtAuthSecurity = JwtAuthSecurity;
         this.commonHelpers = commonHelpers;
+        this.twilioTextMessage = twilioTextMessage;
     }
+
+    /**
+     * send otp service for login, signup and forgot password
+     * @param {*} requestData
+    */
+    async sendOtpService(requestData) {
+        try{
+
+            let { dialCode, phoneNumber, email, verificationSteps, otpType } = requestData;
+            dialCode = `+${String(dialCode).replace('+', '')}`;
+            let where = {
+                verification_steps: verificationSteps,
+            }
+            
+            /**
+             * Check user based on signup/login
+             */
+            let userWhere = {};
+            if(otpType === commonConstants.OTP_TYPE.PHONE){
+                userWhere.dial_code = dialCode;
+                userWhere.phone_number = phoneNumber;
+            }else{
+                userWhere.email = email;
+            }
+
+            const user = await this.authModel.fetchObjWithSingleRecord(userWhere,['id'],tableConstants.USERS);
+            
+            /**
+             * Signup flow
+             * User should NOT exist
+            */
+
+            if( verificationSteps === commonConstants.VERIFICATION_STEPS.SIGNUP ){
+                if(user){
+                    return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST,
+                        'USER_ALREADY_EXISTS');
+                }
+            }
+
+            /**
+             * Login/Forgot Password flow
+             * User should exist
+            */
+
+            if( verificationSteps === commonConstants.VERIFICATION_STEPS.LOGIN || verificationSteps === commonConstants.VERIFICATION_STEPS.FORGOT_PASSWORD){
+                if(!user){
+                    return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST,'USER_NOT_FOUND');
+                }
+            }
+
+            let otpCode = await this.commonHelpers.getOtp();
+            const otpExpireAt = this.DateTimeUtil.getCurrentWithAddMinutes(process.env.OTP_EXPIRE_MINUTES);
+            const currentTime = this.DateTimeUtil.getCurrentTimeObjForDB();
+
+            if( otpType === commonConstants.OTP_TYPE.EMAIL ) {
+                where.email = email;
+            } else if( otpType === commonConstants.OTP_TYPE.PHONE ) {  
+                where.dial_code = dialCode;
+                where.phone_number = phoneNumber;
+            } else {
+                return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'INVALID_OTP_TYPE');
+            }
+
+            //get data from otp table
+            let otpData = await this.authModel.fetchObjWithSingleRecord(where, ['id'],tableConstants.OTPS);
+
+            const otpObj= {
+                otp_code: otpCode,
+                verification_steps: verificationSteps,
+                otp_expire_at: otpExpireAt,
+                created_at: currentTime
+            }
+
+            if( otpType === commonConstants.OTP_TYPE.PHONE) {
+                if( process.env.SEND_TWILIO_MSG_LIVE == commonConstants.STATUS.STRING_TRUE ) {
+                    const sendCodeObj = {
+                        dial_code: dialCode,
+                        phone_number: phoneNumber,
+                        body : `Your ${process.env.APP_NAME} verification code is ${otpCode}`
+                    }
+                  
+                    const response =  await this.twilioTextMessage.sendTextMessage(sendCodeObj);
+                    if( !response.status ) {
+                        return await this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'UNABLE_TO_SEND_OTP_PLEASE_TRY_AGAIN_LATER');
+                    }
+                }else{
+                    otpCode = commonConstants.STATIC_OTP_CODE;
+                    otpObj.otp_code = otpCode;
+                }
+                otpObj.dial_code = dialCode;  
+                otpObj.phone_number = phoneNumber;
+            
+            }else if( otpType === commonConstants.OTP_TYPE.EMAIL ) {   
+                const emailData = {
+                    to: email,
+                    subject: `${process.env.APP_NAME} - OTP Verification`,
+                    template: 'otpVerification',
+                    context: {
+                        otp_code: otpCode,
+                        app_name: process.env.APP_NAME,
+                        email: email,
+                        css_file_path: 'public/css/',
+                        email_logo: `${process.env.ASSETS_URL_BASE}/image/logo.png`,
+                        otp_expire_minutes: `${process.env.OTP_EXPIRE_MINUTES} minutes`
+                    }
+                }
+                const emailResponse = await this.Email.sendEmail(emailData);
+               
+                if( !emailResponse.status ) {
+                    return await this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'UNABLE_TO_SEND_OTP_PLEASE_TRY_AGAIN_LATER');
+                }
+                otpObj.email = email;
+            }
+
+            if( otpData ) {
+                otpObj.verify_status = commonConstants.STATUS.NO;
+                await this.authModel.updateObj(otpObj, {"id": otpData.id}, tableConstants.OTPS);
+            }else{
+                await this.authModel.createObj(otpObj, tableConstants.OTPS);
+            }
+            return await this.commonHelpers.prepareResponse(StatusCodes.OK, 'SUCCESS');
+
+        }catch (error) {
+            this.logger.error('Error in sendOtpService:', error);
+            return this.commonHelpers.prepareResponse(StatusCodes.INTERNAL_SERVER_ERROR, 'INTERNAL_ERROR');
+        }
+    }
+
+    /*
+     Function to send otp
+     @requestData request body data
+    */
+    async verifyOtp( requestData ) {
+        try {
+            const { phoneDialCode, phoneNumber, otpCode, verificationSteps  } = requestData;
+
+            //Get opt data is available or not
+            const where = { phoneDialCode: phoneDialCode, phoneNumber: phoneNumber, verifyStatus: this.commonConstants.STATUS.NO, verificationSteps: verificationSteps };
+            let otpData = await this.BaseModel.fetchSingleObj(where, this.otpSchema, 'otpCode');
+            
+            if( !otpData ) {
+                return await this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'MOBILE_NUMBER_OR_SOME_INFO_IS_INCORRECT')
+            }
+
+            //check otp
+            if( otpCode != otpData.otpCode ) {
+                return await this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'INCORRECT_OTP')
+            }
+
+            await this.BaseModel.updateObj({verifyStatus: this.commonConstants.STATUS.YES}, { _id: otpData._id }, this.otpSchema);
+
+            return await this.commonHelpers.prepareResponse(StatusCodes.OK, 'SUCCESS');
+
+        }catch( error ) {
+            this.logger.error(error);
+            return await this.commonHelpers.prepareResponse(StatusCodes.INTERNAL_SERVER_ERROR, 'INTERNAL_SERVER_ERROR');
+        }
+    } 
 
 
     /**
