@@ -27,5 +27,7 @@ const responseCodeConstant = {
 	"UNABLE_TO_SEND_OTP_PLEASE_TRY_AGAIN_LATER": 130,
 	"USER_ALREADY_EXISTS": 131,
 	"USER_NOT_FOUND": 132,
+	"MOBILE_NUMBER_OR_SOME_INFO_IS_INCORRECT": 133,
+	"INCORRECT_OTP": 134
 }
 export default responseCodeConstant;

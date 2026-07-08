@@ -55,7 +55,7 @@ const decrypt = function (text) {
 const getOtp = function () {
 
     // set minimum and maximum range
-    const range = { min: 1000, max: 9999 },
+    const range = { min: 100000, max: 999999 },
         delta = range.max - range.min;
 
     // get random number using math function

@@ -2,7 +2,7 @@ import { Router } from "express";
 import { loginValidator } from "!/auth/validators/loginValidator";
 import { signupValidator } from "!/auth/validators/signupValidator";
 import { forgotPasswordValidator } from "!/auth/validators/forgotPasswordValidator";
-import { verifyOtpValidatior } from "!/auth/validators/verifyOtpValidatior";
+import { verifyOtpValidator } from "!/auth/validators/verifyOtpValidator";
 import { sendOtpValidator } from "!/auth/validators/sendOtpValidator";
 import commonConstants from '~/constants/commonConstants';
 
@@ -18,6 +18,12 @@ const container = require('~/dependency'),
  * create routes for send OTP method in authController
 */
 auth.post('/sendOtp', checkApiHeaders, sendOtpValidator, (req, res, next) => { authController.sendOtp(req, res, next); });
+
+
+/*
+ * create routes for verify OTP method in authController
+*/
+auth.post('/verifyOtp', checkApiHeaders, verifyOtpValidator, (req, res, next) => { authController.verifyOtp(req, res, next); });
 
 /*
  * create route for customer normal signup method in authController
@@ -43,7 +49,7 @@ auth.post('/customer/forgotPassword', checkApiHeaders, (req, res, next) => {
 auth.post('/customer/resetPassword', checkApiHeaders, (req, res, next) => {
         req.body.user_type = commonConstants.USER_TYPE.CUSTOMER;
         next();
-}, verifyOtpValidatior, (req, res, next) => { authController.resetPassword(req, res, next); });
+}, (req, res, next) => { authController.resetPassword(req, res, next); });
 
 /**
  *  get customer profile image without authentication

@@ -10,7 +10,7 @@ exports.up = function(knex) {
         .unsigned()
         .notNullable()
         .references('id')
-        .inTable('countries')
+        .inTable('states')
         .onDelete('RESTRICT');
     table.string('name', 100).notNullable();
     table.timestamp('created_at').defaultTo(knex.fn.now());

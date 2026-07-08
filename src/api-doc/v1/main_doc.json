@@ -34,6 +34,11 @@
                 "$ref": "././auth/authPath.json#/components/send-otp"
             }
         },
+        "/verifyOtp": {
+            "post": {
+                "$ref": "././auth/authPath.json#/components/verify-otp"
+            }
+        },
         "/customer/signUp": {
             "post": {
                 "$ref": "././auth/authPath.json#/components/customer-signup"

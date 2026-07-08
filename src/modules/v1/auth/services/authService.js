@@ -149,28 +149,40 @@ class authService {
         }
     }
 
-    /*
-     Function to send otp
-     @requestData request body data
+   /**
+    * Verify otp service
+    * @param {*} requestData 
+    * @returns 
     */
     async verifyOtp( requestData ) {
         try {
-            const { phoneDialCode, phoneNumber, otpCode, verificationSteps  } = requestData;
+            const { dialCode, phoneNumber, email, otpCode, verificationSteps, otpType  } = requestData;
 
             //Get opt data is available or not
-            const where = { phoneDialCode: phoneDialCode, phoneNumber: phoneNumber, verifyStatus: this.commonConstants.STATUS.NO, verificationSteps: verificationSteps };
-            let otpData = await this.BaseModel.fetchSingleObj(where, this.otpSchema, 'otpCode');
+            let where = {
+                verify_status: commonConstants.STATUS.NO, 
+                verification_steps: verificationSteps
+            } 
+
+            if(otpType === commonConstants.OTP_TYPE.PHONE){
+                where.dial_code = dialCode;
+                where.phone_number = phoneNumber;
+            }else{
+                where.email = email;
+            }
+           
+            const otpData = await this.authModel.fetchObjWithSingleRecord(where, ['id', 'otp_code'],tableConstants.OTPS);
             
             if( !otpData ) {
                 return await this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'MOBILE_NUMBER_OR_SOME_INFO_IS_INCORRECT')
             }
 
             //check otp
-            if( otpCode != otpData.otpCode ) {
+            if( otpCode != otpData.otp_code ) {
                 return await this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'INCORRECT_OTP')
             }
 
-            await this.BaseModel.updateObj({verifyStatus: this.commonConstants.STATUS.YES}, { _id: otpData._id }, this.otpSchema);
+            await this.authModel.updateObj({verify_status: commonConstants.STATUS.YES}, {"id": otpData.id}, tableConstants.OTPS);
 
             return await this.commonHelpers.prepareResponse(StatusCodes.OK, 'SUCCESS');
 

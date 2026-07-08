@@ -177,6 +177,159 @@
                 }
             }
         },
+        "verify-otp": {
+            "summary": "Verify OTP API.",
+            "description": "Verify OTP for customer signup, login, or forgot password verification.",
+            "tags": [
+                "Auth"
+            ],
+            "consumes": [
+                "application/json"
+            ],
+            "produces": [
+                "application/json"
+            ],
+            "requestBody": {
+                "content": {
+                    "multipart/form-data": {
+                        "schema": {
+                            "type": "object",
+                            "required": [
+                                "otpCode",
+                                "otpType",
+                                "verificationSteps"
+                            ],
+                            "properties": {
+                                "otpCode": {
+                                    "type": "string",
+                                    "description": "Enter 6 digit OTP code.",
+                                    "example": "123456"
+                                },
+                                "otpType": {
+                                    "type": "string",
+                                    "description": "Select OTP type.",
+                                    "enum": [
+                                        "phone",
+                                        "email"
+                                    ],
+                                    "example": "phone"
+                                },
+                                "dialCode": {
+                                    "type": "string",
+                                    "description": "Country dial code required when otpType is phone.",
+                                    "example": "+91"
+                                },
+                                "phoneNumber": {
+                                    "type": "string",
+                                    "description": "Phone number required when otpType is phone.",
+                                    "example": "9876543210"
+                                },
+                                "email": {
+                                    "type": "string",
+                                    "description": "Email required when otpType is email.",
+                                    "example": "user@gmail.com"
+                                },
+                                "verificationSteps": {
+                                    "type": "string",
+                                    "description": "OTP verification purpose.",
+                                    "enum": [
+                                        "signUp",
+                                        "login",
+                                        "forgotPassword"
+                                    ],
+                                    "example": "signUp"
+                                }
+                            }
+                        }
+                    }
+                },
+                "required": true
+            },
+            "responses": {
+                "200": {
+                    "description": "OTP verified successfully.",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "code": {
+                                        "type": "number",
+                                        "example": 200
+                                    },
+                                    "data": {}
+                                }
+                            }
+                        }
+                    }
+                },
+                "400": {
+                    "description": "Validation errors or invalid OTP details.",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "oneOf": [
+                                    {
+                                        "description": "Required field or validation error.",
+                                        "type": "object",
+                                        "properties": {
+                                            "message": {
+                                                "type": "string",
+                                                "example": "The required field is missing 'otpCode'"
+                                            },
+                                            "data": {
+                                                "type": "array",
+                                                "example": [
+                                                    "The required field is missing 'otpCode'"
+                                                ]
+                                            }
+                                        }
+                                    },
+                                    {
+                                        "description": "Mobile number or request information is incorrect.",
+                                        "type": "object",
+                                        "properties": {
+                                            "code": {
+                                                "type": "integer",
+                                                "example": 133
+                                            },
+                                            "data": {}
+                                        }
+                                    },
+                                    {
+                                        "description": "Incorrect OTP.",
+                                        "type": "object",
+                                        "properties": {
+                                            "code": {
+                                                "type": "integer",
+                                                "example": 134
+                                            },
+                                            "data": {}
+                                        }
+                                    }
+                                ]
+                            }
+                        }
+                    }
+                },
+                "401": {
+                    "description": "Invalid Api Key.",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "code": {
+                                        "type": "number",
+                                        "example": 102
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "customer-login": {
             "summary": "Customer Login API.",
             "description": "Authenticates a user and returns an access token",
