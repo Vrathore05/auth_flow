@@ -21,7 +21,9 @@ container.register({
   Email: asClass(require('~/libraries/Email')).singleton(),
   StripeLib: asClass(require('~/libraries/StripeLib')).singleton(),
   commonHelpers: asValue(require("~/helpers/commonHelpers").default),
+  locationService: asClass(require('~/services/v1/locationService')),
   twilioTextMessage: asClass(require('~/libraries/Twilio')).singleton(),
+  BaseModel: asClass(require('~/models/BaseModel').default),
 });
 
 // response handler file

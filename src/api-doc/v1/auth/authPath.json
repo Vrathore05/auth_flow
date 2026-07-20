@@ -330,6 +330,463 @@
                 }
             }
         },
+        "get-country-list": {
+            "summary": "Get country list API.",
+            "description": "Returns country list",
+            "tags": [
+                "Auth"
+            ],
+            "consumes": [
+                "application/json"
+            ],
+            "produces": [
+                "application/json"
+            ],
+            "responses": {
+                "200": {
+                    "description": "when country list get successfully.",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "message": {
+                                        "type": "string",
+                                        "example": "Country list fetch successfully"
+                                    },
+                                    "data": {
+                                        "type": "object",
+                                        "example": [
+                                            {
+                                                "id": "lejRej",
+                                                "name": "India",
+                                                "countries_iso": "IN"
+                                            }
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "401": {
+                    "description": "Invalid Api Key",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "code": {
+                                        "type": "number",
+                                        "example": "102"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "get-states-list": {
+            "summary": "Get state list API.",
+            "description": "Returns state list",
+            "tags": [
+                "Auth"
+            ],
+            "consumes": [
+                "application/json"
+            ],
+            "produces": [
+                "application/json"
+            ],
+            "parameters": [
+                {
+                    "in": "query",
+                    "name": "countryId",
+                    "required": true,
+                    "description": "Please enter country ID",
+                    "schema": {
+                        "type": "string",
+                        "example": "lejRej"
+                    }
+                }
+            ],
+            "responses": {
+                "200": {
+                    "description": "when state list get successfully.",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "message": {
+                                        "type": "string",
+                                        "example": "State list fetch successfully"
+                                    },
+                                    "data": {
+                                        "type": "object",
+                                        "example": [
+                                             {
+                                                "id": "lejRej",
+                                                "name": "Andaman and Nicobar Islands"
+                                            },
+                                            {
+                                                "id": "mbk5ez",
+                                                "name": "Andhra Pradesh"
+                                            },
+                                            {
+                                                "id": "nel5aK",
+                                                "name": "Arunachal Pradesh"
+                                            },
+                                            {
+                                                "id": "vbmOeY",
+                                                "name": "Assam"
+                                            }
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "400": {
+                    "description": "Invalid country ID.",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "code": {
+                                        "type": "integer",
+                                        "example": 139
+                                    },
+                                    "data": {}
+                                }
+                            }
+                        }
+                    }
+                },
+                "401": {
+                    "description": "Invalid Api Key",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "code": {
+                                        "type": "number",
+                                        "example": "102"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "get-districts-list": {
+            "summary": "Get district list API.",
+            "description": "Returns district list",
+            "tags": [
+                "Auth"
+            ],
+            "consumes": [
+                "application/json"
+            ],
+            "produces": [
+                "application/json"
+            ],
+            "parameters": [
+                {
+                    "in": "query",
+                    "name": "stateId",
+                    "required": true,
+                    "description": "Please enter state ID",
+                    "schema": {
+                        "type": "string",
+                        "example": "lejRej"
+                    }
+                }
+            ],
+            "responses": {
+                "200": {
+                    "description": "when district list get successfully.",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "message": {
+                                        "type": "string",
+                                        "example": "District list fetch successfully"
+                                    },
+                                    "data": {
+                                        "type": "object",
+                                        "example": [
+                                            {
+                                                "id": "penODa",
+                                                "name": "Agar Malwa"
+                                            },
+                                            {
+                                                "id": "xboyNe",
+                                                "name": "Alirajpur"
+                                            },
+                                            {
+                                                "id": "mep2rb",
+                                                "name": "Anuppur"
+                                            }
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "400": {
+                    "description": "Invalid state ID.",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "code": {
+                                        "type": "integer",
+                                        "example": 140
+                                    },
+                                    "data": {}
+                                }
+                            }
+                        }
+                    }
+                },
+                "401": {
+                    "description": "Invalid Api Key",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "code": {
+                                        "type": "number",
+                                        "example": "102"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "sign-up": {
+            "summary": "Sign Up API.",
+            "description": "Register a new user after OTP verification via phone or email.",
+            "tags": [
+                "Auth"
+            ],
+            "consumes": [
+                "application/json"
+            ],
+            "produces": [
+                "application/json"
+            ],
+            "requestBody": {
+                "content": {
+                    "multipart/form-data": {
+                        "schema": {
+                            "type": "object",
+                            "required": [
+                                "title",
+                                "firstName",
+                                "dialCode",
+                                "phoneNumber",
+                                "email",
+                                "organizationName",
+                                "countryId",
+                                "stateId",
+                                "districtId",
+                                "otpType"
+                            ],
+                            "properties": {
+                                "otpType": {
+                                    "type": "string",
+                                    "enum": ["phone", "email"],
+                                    "example": "phone"
+                                },
+                                "title": {
+                                    "type": "string",
+                                    "example": "Mr"
+                                },
+                                "firstName": {
+                                    "type": "string",
+                                    "example": "Adam"
+                                },
+                                "middleName": {
+                                    "type": "string",
+                                    "example": "Kumar"
+                                },
+                                "lastName": {
+                                    "type": "string",
+                                    "example": "Smith"
+                                },
+                                "dialCode": {
+                                    "type": "string",
+                                    "example": "91"
+                                },
+                                "phoneNumber": {
+                                    "type": "number",
+                                    "example": 7778550000
+                                },
+                                "email": {
+                                    "type": "string",
+                                    "example": "adam1234@gmail.com"
+                                },
+                                "organizationName": {
+                                    "type": "string",
+                                    "example": "Sunrise Multiplicity clinic"
+                                },
+                                "countryId": {
+                                    "type": "integer",
+                                    "example": 1
+                                },
+                                "stateId": {
+                                    "type": "integer",
+                                    "example": 1
+                                },
+                                "districtId": {
+                                    "type": "integer",
+                                    "example": 1
+                                },
+                                "joinWithRefferalCode": {
+                                    "type": "string",
+                                    "example": "AB-1234"
+                                },
+                                "language": {
+                                    "type": "string",
+                                    "example": "en"
+                                }
+                            }
+                        }
+                    }
+                },
+                "required": true
+            },
+            "responses": {
+                "200": {
+                    "description": "User registered successfully.",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "code": {
+                                        "type": "number",
+                                        "example": 200
+                                    },
+                                    "data": {
+                                        "type": "object",
+                                        "example": {
+                                            "fullname": "Adam Kumar Smith",
+                                            "email": "adam1234@gmail.com",
+                                            "title": "Mr",
+                                            "signup_type": "normal",
+                                            "dial_code": "+91",
+                                            "phone_number": "7778550000",
+                                            "organization_name": "Sunrise Multiplicity clinic",
+                                            "self_refferal_code": "AB-1234",
+                                            "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+                                            "token_expire_time": {
+                                                "tokenExpireDateTime": "2026-07-11T05:50:00.000Z",
+                                                "tokenExpireMinutes": 4320
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "400": {
+                    "description": "Validation errors or invalid OTP details.",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "oneOf": [
+                                    {
+                                        "description": "Invalid OTP type.",
+                                        "type": "object",
+                                        "properties": {
+                                            "code": {
+                                                "type": "integer",
+                                                "example": 129
+                                            },
+                                            "data": {}
+                                        }
+                                    },
+                                    {
+                                        "description": "OTP not verified.",
+                                        "type": "object",
+                                        "properties": {
+                                            "code": {
+                                                "type": "integer",
+                                                "example": 135
+                                            },
+                                            "data": {}
+                                        }
+                                    },
+                                    {
+                                        "description": "OTP is expired.",
+                                        "type": "object",
+                                        "properties": {
+                                            "code": {
+                                                "type": "integer",
+                                                "example": 136
+                                            },
+                                            "data": {}
+                                        }
+                                    },
+                                    {
+                                        "description": "User already exists",
+                                        "type": "object",
+                                        "properties": {
+                                            "code": {
+                                                "type": "integer",
+                                                "example": 131
+                                            },
+                                            "data": {}
+                                        }
+                                    },
+                                    {
+                                        "description": "Invalid location",
+                                        "type": "object",
+                                        "properties": {
+                                            "code": {
+                                                "type": "integer",
+                                                "example": 138
+                                            },
+                                            "data": {}
+                                        }
+                                    },
+                                    {
+                                        "description": "Invalid refferal code",
+                                        "type": "object",
+                                        "properties": {
+                                            "code": {
+                                                "type": "integer",
+                                                "example": 137
+                                            },
+                                            "data": {}
+                                        }
+                                    }
+                                ]
+                            }
+                        }
+                    }
+                }
+            }
+        },
+
+
+
         "customer-login": {
             "summary": "Customer Login API.",
             "description": "Authenticates a user and returns an access token",

@@ -115,6 +115,17 @@ const schema = {
 /** Verify OTP field validation */
 export const verifyOtpValidator = function (req, res, next) {
 
+    if( !req.body.email ) {
+        delete req.body.email;
+    }
+
+    if( !req.body.dialCode ) {
+        delete req.body.dialCode;
+    }
+
+    if( !req.body.phoneNumber ) {
+        delete req.body.phoneNumber;
+    }
     const isValid = validateSchema(req, schema);
 
     /** Check if isvalid status false return validation response */

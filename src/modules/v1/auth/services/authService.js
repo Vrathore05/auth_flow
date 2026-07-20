@@ -30,7 +30,7 @@ class authService {
         try{
 
             let { dialCode, phoneNumber, email, verificationSteps, otpType } = requestData;
-            dialCode = `+${String(dialCode).replace('+', '')}`;
+            dialCode = this.commonHelpers.normalizeDialCode(dialCode);
             let where = {
                 verification_steps: verificationSteps,
             }
@@ -156,7 +156,11 @@ class authService {
     */
     async verifyOtp( requestData ) {
         try {
-            const { dialCode, phoneNumber, email, otpCode, verificationSteps, otpType  } = requestData;
+            let { dialCode, phoneNumber, email, otpCode, verificationSteps, otpType  } = requestData;
+
+            if (otpType === commonConstants.OTP_TYPE.PHONE) {
+                dialCode = this.commonHelpers.normalizeDialCode(dialCode);
+            }
 
             //Get opt data is available or not
             let where = {
@@ -171,10 +175,14 @@ class authService {
                 where.email = email;
             }
            
-            const otpData = await this.authModel.fetchObjWithSingleRecord(where, ['id', 'otp_code'],tableConstants.OTPS);
+            const otpData = await this.authModel.fetchObjWithSingleRecord(where, ['id', 'otp_code', 'otp_expire_at'],tableConstants.OTPS);
             
             if( !otpData ) {
                 return await this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'MOBILE_NUMBER_OR_SOME_INFO_IS_INCORRECT')
+            }
+
+            if (otpData.otp_expire_at && new Date(otpData.otp_expire_at) < new Date()) {
+                return await this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'OTP_EXPIRED');
             }
 
             //check otp
@@ -192,41 +200,229 @@ class authService {
         }
     } 
 
-
     /**
-     * update device headers info
-     * @param {*} requestHeader 
-     * @param {*} userData 
+     * Generate a unique self referral code for the new user.
+     * @returns {Promise<string>}
      */
-    async updateHeaderInfo(requestHeader, userQuery = null) {
-        // Prepare objects for resetting header
-        var resetHeadersObj = {
-            'device_token': '',
-            'device_id': ''
-        };
+    async generateUniqueReferralCode() {
+        let referralCode = this.commonHelpers.generateReferralCode();
+        let isUnique = false;
 
-        // Set the where query for device id
-        let wherQuery = requestHeader["device-id"] ? { 'device_id': requestHeader["device-id"] } : {};
+        while (!isUnique) {
+            const existingUser = await this.authModel.fetchObjWithSingleRecord(
+                { self_refferal_code: referralCode },
+                ['id'],
+                tableConstants.USERS
+            );
 
-        // Set the or where query for device token
-        let orWherQuery = requestHeader["device-token"] ? { 'device_token': requestHeader["device-token"] } : {};
-
-        // Prepare object for updating header
-        var updateHeadersObj = {
-            'device_token': requestHeader["device-token"],
-            'device_id': requestHeader["device-id"],
-            'device_type': requestHeader["device-type"],
-        };
-
-        // reset device id and device token
-        await this.authModel.resetHeader(resetHeadersObj, wherQuery, orWherQuery);
-
-        if (userQuery) {
-            // update device id and device token
-            await this.authModel.updateHeader(updateHeadersObj, userQuery);
+            if (!existingUser) {
+                isUnique = true;
+            } else {
+                referralCode = this.commonHelpers.generateReferralCode();
+            }
         }
+
+        return referralCode;
     }
 
+    /**
+     * Validate country, state, and district hierarchy.
+     * @param {number} countryId
+     * @param {number} stateId
+     * @param {number} districtId
+     * @returns {Promise<object|null>}
+     */
+    async validateLocationHierarchy(countryId, stateId, districtId) {
+        const country = await this.authModel.fetchObjWithSingleRecord(
+            { id: countryId },
+            ['id', 'countries_iso'],
+            tableConstants.COUNTRIES
+        );
+
+        if (!country) {
+            return null;
+        }
+
+        const state = await this.authModel.fetchObjWithSingleRecord(
+            { id: stateId, country_id: countryId },
+            ['id'],
+            tableConstants.STATES
+        );
+
+        if (!state) {
+            return null;
+        }
+
+        const district = await this.authModel.fetchObjWithSingleRecord(
+            { id: districtId, state_id: stateId },
+            ['id'],
+            tableConstants.DISTRICTS
+        );
+
+        if (!district) {
+            return null;
+        }
+
+        return country;
+    }
+
+    /**
+     * Normal signup service using verified OTP (phone or email).
+     * @param {*} requestData
+     * @param {*} requestHeader
+     */
+    async signUpService(requestData, requestHeader) {
+        try {
+            let {
+                title, firstName, middleName, lastName, dialCode, phoneNumber, email,
+                organizationName, countryId, stateId, districtId, joinWithRefferalCode,
+                language, otpType
+            } = requestData;
+
+            dialCode = this.commonHelpers.normalizeDialCode(dialCode);
+            countryId = this.commonHelpers.decrypt(countryId);
+            stateId = this.commonHelpers.decrypt(stateId);
+            districtId = this.commonHelpers.decrypt(districtId);
+            joinWithRefferalCode = joinWithRefferalCode?.trim().toUpperCase();
+            email = email.trim().toLowerCase();
+            firstName = firstName.trim();
+            lastName = lastName?.trim();
+            organizationName = organizationName?.trim();
+            const phoneNumberStr = String(phoneNumber);
+            const currentTime = this.DateTimeUtil.getCurrentTimeObjForDB();
+
+            const otpWhere = {
+                verify_status: commonConstants.STATUS.YES,
+                verification_steps: commonConstants.VERIFICATION_STEPS.SIGNUP
+            };
+
+            if (otpType === commonConstants.OTP_TYPE.PHONE) {
+                otpWhere.dial_code = dialCode;
+                otpWhere.phone_number = phoneNumber;
+            } else if (otpType === commonConstants.OTP_TYPE.EMAIL) {
+                otpWhere.email = email;
+            } else {
+                return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'INVALID_OTP_TYPE');
+            }
+
+            const verifiedOtp = await this.authModel.fetchObjWithSingleRecord(
+                otpWhere,
+                ['id', 'otp_expire_at'],
+                tableConstants.OTPS
+            );
+
+            if (!verifiedOtp) {
+                return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'OTP_NOT_VERIFIED');
+            }
+
+            //check if user already exists with email or phone number
+            const [existingEmailUser, existingPhoneUser, country] = await Promise.all([
+                this.authModel.fetchObjWithSingleRecord(
+                    { email, is_deleted: commonConstants.STATUS.NOT_DELETED },
+                    ['id'],
+                    tableConstants.USERS
+                ),
+                this.authModel.fetchObjWithSingleRecord(
+                    { dial_code: dialCode, phone_number: phoneNumberStr, is_deleted: commonConstants.STATUS.NOT_DELETED },
+                    ['id'],
+                    tableConstants.USERS
+                ),
+                this.validateLocationHierarchy(countryId, stateId, districtId)
+            ]);
+            
+
+            if (existingEmailUser || existingPhoneUser) {
+                return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'USER_ALREADY_EXISTS');
+            }
+
+            if (!country) {
+                return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'INVALID_LOCATION');
+            }
+
+            if (joinWithRefferalCode) {
+                const referrer = await this.authModel.fetchObjWithSingleRecord(
+                    {
+                        self_refferal_code: joinWithRefferalCode,
+                        is_deleted: commonConstants.STATUS.NOT_DELETED,
+                        status: commonConstants.STATUS.ACTIVE
+                    },
+                    ['id'],
+                    tableConstants.USERS
+                );
+
+                if (!referrer) {
+                    return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'INVALID_REFERRAL_CODE');
+                }
+            }
+
+            const selfReferralCode = await this.generateUniqueReferralCode();
+
+            const userObj = {
+                title,
+                first_name: firstName,
+                middle_name: middleName || null,
+                last_name: lastName || null,
+                email,
+                language: language || commonConstants.DEFAULT_LANGUAGE,
+                dial_code: dialCode,
+                phone_number: phoneNumberStr,
+                phone_country_code: country.countries_iso,
+                country_id: countryId,
+                state_id: stateId,
+                district_id: districtId,
+                organization_name: organizationName,
+                status: commonConstants.STATUS.ACTIVE,
+                self_refferal_code: selfReferralCode,
+                join_with_refferal_code: joinWithRefferalCode || null,
+                signup_type: commonConstants.SIGNUP_TYPE.NORMAL,
+                created_at: currentTime
+            };
+
+            const [userId] = await this.authModel.createObj(userObj, tableConstants.USERS);
+
+            await this.authModel.deleteObj(
+                { id: verifiedOtp.id },
+                tableConstants.OTPS
+            );
+
+            const userDetail = await this.authModel.fetchObjWithSingleRecord(
+                { id: userId },
+                [
+                    'id', 'first_name', 'middle_name', 'last_name', 'email', 'signup_type', 'image',
+                    'dial_code', 'phone_number', 'organization_name', 'self_refferal_code', 'title'
+                ],
+                tableConstants.USERS
+            );
+
+           if (userId) {
+                // data for insert  
+                var deviceDataInsert = {
+                    'user_id': userId,
+                    'device_id': requestHeader["device-id"],
+                    'device_token': requestHeader["device-token"],
+                    'device_type': requestHeader["device-type"],
+                    'created_at': currentTime,
+
+                };
+                await this.authModel.createObj(deviceDataInsert, tableConstants.USER_DEVICES);
+            }
+
+            const responseData = await this.commonHelpers.getSignupResponse(
+                userDetail,
+                requestHeader['device-id']
+            );
+
+            if (!responseData) {
+                return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'LOGIN_RESPONSE_NOT_GET');
+            }
+
+            return this.commonHelpers.prepareResponse(StatusCodes.OK, 'SUCCESS', responseData);
+
+        } catch (error) {
+            this.logger.error('Error in signUpService:', error);
+            return this.commonHelpers.prepareResponse(StatusCodes.INTERNAL_SERVER_ERROR, 'INTERNAL_ERROR');
+        }
+    }
 
     /*
     User Normal login 

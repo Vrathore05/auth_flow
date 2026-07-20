@@ -48,8 +48,7 @@ const checkApiHeaders = async (req, res, next) => {
         }
 
         const apiAccessKey = req.headers["api-key"],
-            deviceType = parseInt(req.headers["device-type"]);
-
+            deviceType =req.headers["device-type"];
 
         // Check device type
         if (deviceType !== commonConstants.DEVICE_TYPE.ANDROID && deviceType !== commonConstants.DEVICE_TYPE.IOS && deviceType !== commonConstants.DEVICE_TYPE.WEBSITE) {

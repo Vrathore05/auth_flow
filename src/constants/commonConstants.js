@@ -27,9 +27,9 @@ const commonConstants = {
         STRING_FALSE: "false"
     },
     DEVICE_TYPE: {
-        ANDROID: 1,
-        IOS: 2,
-        WEBSITE: 3,
+        ANDROID: 'android',
+        IOS: 'ios',
+        WEBSITE: 'web',
     },
     IMAGE: {
         MAX_SIZE: 10485760, // 10MB
@@ -66,6 +66,11 @@ const commonConstants = {
         SIGNUP: 'signUp',
         FORGOT_PASSWORD: 'forgotPassword',
         LOGIN: 'login'
-    }
+    },
+    SIGNUP_TYPE: {
+        NORMAL: 'normal',
+        SOCIAL: 'social'
+    },
+    DEFAULT_LANGUAGE: "en"
 };
 export default commonConstants;

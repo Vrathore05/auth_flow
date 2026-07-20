@@ -39,9 +39,24 @@
                 "$ref": "././auth/authPath.json#/components/verify-otp"
             }
         },
-        "/customer/signUp": {
+        "/getCountryList": {
+            "get": {
+                "$ref": "././auth/authPath.json#/components/get-country-list"
+            }
+        },
+        "/getStateList": {
+            "get": {
+                "$ref": "././auth/authPath.json#/components/get-states-list"
+            }
+        },
+        "/getDistrictList": {
+            "get": {
+                "$ref": "././auth/authPath.json#/components/get-districts-list"
+            }
+        },
+        "/signUp": {
             "post": {
-                "$ref": "././auth/authPath.json#/components/customer-signup"
+                "$ref": "././auth/authPath.json#/components/sign-up"
             }
         }
     },
@@ -66,7 +81,7 @@
                 "type": "apiKey",
                 "in": "header",
                 "name": "device-type",
-                "description": "Example value: (1:Android, 2:iOS, 3:Web)"
+                "description": "Example value: (1:android, 2:iOS, 3:web)"
             },
             "DeviceToken": {
                 "type": "apiKey",
@@ -79,12 +94,6 @@
                 "in": "header",
                 "name": "access-token",
                 "description": "Example value: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoicGVuUmU3IiwidXNlcl90eXBlIjoxLCJkZXZpY2VfaWQiOiIxMjM0NSIsImlhdCI6MTY5Mjk1NzU0OSwiZXhwIjoxNzAwNzMzNTQ5fQ.DRAjAPv6V0VpNJav78IvoBZb8uhIklyoRcgXSQnx06o"
-            },
-            "RefreshToken": {
-                "type": "apiKey",
-                "in": "header",
-                "name": "refresh-token",
-                "description": "(Required only for refreshToken api)Example value: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoicGVuUmU3IiwiZGV2aWNlX2lkIjoiMTIzNDUiLCJpYXQiOjE2OTI5NTc1NDksImV4cCI6MTcwMDczMzU0OX0.fWr0JA-wlMsgJQG2ucKjyiRp4z92S9UfQgSO1lnVMeE"
             }
         }
     }

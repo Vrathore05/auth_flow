@@ -54,7 +54,7 @@ exports.up = function(knex) {
     table.string('social_id', 200).nullable();
     table
       .enum('social_type', ['google', 'apple'])
-      .notNullable()
+      .nullable()
       .comment('google, apple');
     table.timestamp('created_at').defaultTo(knex.fn.now());
     table.timestamp('updated_at').nullable();

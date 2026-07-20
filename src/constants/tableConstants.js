@@ -8,6 +8,10 @@
 */
 const tableConstants = {
     OTPS: "otps",
-    USERS: "users"
+    USERS: "users",
+    COUNTRIES: "countries",
+    STATES: "states",
+    DISTRICTS: "districts",
+    USER_DEVICES: "user_devices"
 };
 export default tableConstants;
