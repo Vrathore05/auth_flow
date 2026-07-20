@@ -3,26 +3,28 @@
  * to run this code run command: node knex_migrate.js
  * it will ask you to enter the command to run.
  * */
+require('dotenv').config();
+require('@babel/register');
+
 const prompt = require('prompt-sync')();
 const command = prompt('Enter the migrate command(list|latest|run(for seed)):');
 
 //add allowed command in if condition
 if (command == '' || (command != 'list' && command != 'latest' && command != 'run')) {
     console.log("Invalid command!");
-    return false;
+    process.exit(1);
 }
 
 if (command != 'run') {
-    console.log(`Running command: yarn knex migrate:${command}`);
+    console.log(`Running migrate:${command}`);
 } else {
-    console.log(`Running command: yarn knex seed:${command}`);
+    console.log('Running seed:run');
 }
 
-require('dotenv').config()
-'use strict'
+'use strict';
 
-const Knex = require('knex')
-const Promise = require('bluebird')
+const Knex = require('knex');
+const Promise = require('bluebird');
 const extend = require('xtend')
 const format = require('util').format
 const databases = ['main_db', 'test_db']
