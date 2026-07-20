@@ -20,16 +20,16 @@ container.register({
   JwtAuthSecurity: asClass(require('~/libraries/JwtAuthSecurity')).singleton(),
   Email: asClass(require('~/libraries/Email')).singleton(),
   StripeLib: asClass(require('~/libraries/StripeLib')).singleton(),
-  commonHelpers: asValue(require("~/helpers/commonHelpers").default)
+  commonHelpers: asValue(require("~/helpers/commonHelpers").default),
+  locationService: asClass(require('~/services/v1/locationService')),
+  twilioTextMessage: asClass(require('~/libraries/Twilio')).singleton(),
+  BaseModel: asClass(require('~/models/BaseModel').default),
 });
 
 // response handler file
 container.register({
   responseHandler: asClass(require('~/middlewares/responseHandler')).singleton()
 });
-
-
-// console.log("auth container", container);
 
 // Make the container available for other parts of your application
 module.exports = container;

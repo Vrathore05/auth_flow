@@ -18,9 +18,9 @@ const checkApiHeaders = async (req, res, next) => {
     const lastSlashIndex = endPoint.lastIndexOf('/'); // Find the last index of '/'
     let apiEndPoint = endPoint.slice(lastSlashIndex + 1); // Extract substring from the last index
     apiEndPoint = apiEndPoint.toLowerCase();
-    const api_key = commonConstants.API_KEY;
+    const api_key = process.env.API_KEY;
 
-    if (apiEndPoint === 'login' || apiEndPoint === 'signup') {
+    if (apiEndPoint === 'login' || apiEndPoint === 'signup' ) {
 
         const requiredHeaders = [
             { key: "device-id", message: "device id is missing." },
@@ -48,8 +48,7 @@ const checkApiHeaders = async (req, res, next) => {
         }
 
         const apiAccessKey = req.headers["api-key"],
-            deviceType = parseInt(req.headers["device-type"]);
-
+            deviceType =req.headers["device-type"];
 
         // Check device type
         if (deviceType !== commonConstants.DEVICE_TYPE.ANDROID && deviceType !== commonConstants.DEVICE_TYPE.IOS && deviceType !== commonConstants.DEVICE_TYPE.WEBSITE) {

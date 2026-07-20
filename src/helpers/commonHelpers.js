@@ -51,11 +51,15 @@ const decrypt = function (text) {
     return output.length === 0 ? 0 : output[0]
 };
 
+const normalizeDialCode = function (dialCode) {
+    return `+${String(dialCode).replace('+', '')}`;
+};
+
 // get random number between 1000 to 9999
 const getOtp = function () {
 
     // set minimum and maximum range
-    const range = { min: 1000, max: 9999 },
+    const range = { min: 100000, max: 999999 },
         delta = range.max - range.min;
 
     // get random number using math function
@@ -266,6 +270,58 @@ async function prepareResponse(statusCode, messageCode, response) {
 }
 
 
+function generateReferralCode() {
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    let part1 = '';
+    let part2 = '';
+
+    for (let i = 0; i < 2; i++) {
+        part1 += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    for (let i = 0; i < 4; i++) {
+        part2 += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+
+    return `${part1}-${part2}`;
+}
+
+async function getSignupResponse(userData, deviceId) {
+    const {
+        id, first_name, middle_name, last_name, email, signup_type, image,
+        dial_code, phone_number, organization_name, self_refferal_code, title
+    } = userData;
+
+    const fullname = [first_name, middle_name, last_name].filter(Boolean).join(' ');
+    const encryptUserId = encrypt(id);
+
+    const response = {
+        fullname,
+        email,
+        title,
+        signup_type,
+        dial_code,
+        phone_number,
+        organization_name,
+        self_refferal_code,
+        profile_img_filename: image || folderConstants.DEFAULT.USERS_DEFAULT_IMAGE
+    };
+
+    const tokenData = {
+        user_id: encryptUserId,
+        device_id: deviceId
+    };
+
+    const token = await JwtAuthSecurityObj.generateJwtToken(tokenData);
+    if (token.error) {
+        return false;
+    }
+
+    response.token = token;
+    response.token_expire_time = await getTokenExpireTime(token);
+
+    return response;
+}
+
 // Generate random password.
 function getRandomPassword() {
     return generator.generate({
@@ -281,6 +337,9 @@ function getRandomPassword() {
 
 const commonHelpers = {
     getOtp,
+    normalizeDialCode,
+    generateReferralCode,
+    getSignupResponse,
     encrypt,
     decrypt,
     getLoginResponse,

@@ -1,8 +1,9 @@
 import { Router } from "express";
 import { loginValidator } from "!/auth/validators/loginValidator";
-import { signupValidator } from "!/auth/validators/signupValidator";
 import { forgotPasswordValidator } from "!/auth/validators/forgotPasswordValidator";
-import { verifyOtpValidatior } from "!/auth/validators/verifyOtpValidatior";
+import { verifyOtpValidator } from "!/auth/validators/verifyOtpValidator";
+import { sendOtpValidator } from "!/auth/validators/sendOtpValidator";
+import { signUpValidator } from "!/auth/validators/signUpValidator";
 import commonConstants from '~/constants/commonConstants';
 
 // create object for auth controller routes
@@ -14,23 +15,34 @@ const container = require('~/dependency'),
         checkApiHeaders = container.resolve("checkApiHeaders");
 
 /*
- * create routes for customer normal login method in authController
- */
-auth.post('/customer/login', checkApiHeaders, (req, res, next) => {
-        req.body.user_type = commonConstants.USER_TYPE.CUSTOMER
-        next();
-}, loginValidator, (req, res, next) => { authController.login(req, res, next); });
-
+ * create routes for send OTP method in authController
+*/
+auth.post('/sendOtp', checkApiHeaders, sendOtpValidator, (req, res, next) => { authController.sendOtp(req, res, next); });
 
 /*
- * create route for customer normal signup method in authController
+ * create routes for verify OTP method in authController
+*/
+auth.post('/verifyOtp', checkApiHeaders, verifyOtpValidator, (req, res, next) => { authController.verifyOtp(req, res, next); });
+
+/**
+ * create route for get country list
+*/
+auth.get('/getCountryList', checkApiHeaders, (req, res, next) => { authController.getCountryList(req, res, next); });
+
+/**
+ * create route for get state list
+*/
+auth.get('/getStateList', checkApiHeaders, (req, res, next) => { authController.getStateList(req, res, next); });
+ 
+/**
+ * create route for district list
+*/
+auth.get('/getDistrictList', checkApiHeaders, (req, res, next) => { authController.getDistrictList(req, res, next); });
+ 
+/*
+ * create route for normal signup (OTP-verified) method in authController
  */
-auth.post('/customer/signUp', checkApiHeaders, (req, res, next) => {
-        req.body.user_type = commonConstants.USER_TYPE.CUSTOMER;
-        next();
-}, signupValidator, (req, res, next) => { authController.normalSignup(req, res, next); });
-
-
+auth.post('/signUp', checkApiHeaders, signUpValidator, (req, res, next) => { authController.signUp(req, res, next); });
 /**
  * create route for forget password method in authController
  */
@@ -46,7 +58,7 @@ auth.post('/customer/forgotPassword', checkApiHeaders, (req, res, next) => {
 auth.post('/customer/resetPassword', checkApiHeaders, (req, res, next) => {
         req.body.user_type = commonConstants.USER_TYPE.CUSTOMER;
         next();
-}, verifyOtpValidatior, (req, res, next) => { authController.resetPassword(req, res, next); });
+}, (req, res, next) => { authController.resetPassword(req, res, next); });
 
 /**
  *  get customer profile image without authentication

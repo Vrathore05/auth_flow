@@ -1,374 +1,304 @@
 import knexConfig from "~/config/knexfile";
-
 const db = knexConfig;
+import logger from "~/utils/logger";
 
 /**
- * define base model
- */
+ * Define base model
+*/
 class BaseModel {
-  /**
-   * Get a all rows from table.
-   *
-   * @param {String} tableName The query to match against.
-   */
-  fetchAll(tableName = this.table) {
-    return db(tableName)
-      .select()
-      .then((res) => {
-        return res;
-      });
-  }
 
-  /**
-   * Get a collection of models matching a given query.
-   *
-   * @param {Object} query The query to match against.
-   * @param {String} tableName The query to match against.
-   * @returns {Array} An array holding resultant models.
-   */
-  fetchObj(query = {}, tableName = this.table) {
-    return db(tableName)
-      .select()
-      .where(query)
-      .then((res) => {
-        return res;
-      });
-  }
+    /**
+     *  For inserting new properties to table.
+     * @param {*} insertData 
+     * @param {*} tableName 
+     * @returns 
+     */
+    createObj(insertData, tableName) {
+        let prepareQuery = insertData;
 
-  /**
-   * Get a collection of models matching a given query.
-   *
-   * @param {Object} query The query to match against.
-   * @param {String} tableName The query to match against.
-   * @returns {Array} An array holding resultant models.
-   */
-  fetchJoinObj(
-    query = {},
-    joinKey,
-    joinTable,
-    tableKey,
-    tableName = this.table
-  ) {
-    return db(tableName)
-      .select(db.raw(`*`))
-      .join(joinTable, `${tableName}.${tableKey}`, `${joinTable}.${joinKey}`)
-      .where(query)
-      .map((res) => {
-        return res;
-      });
-  }
-
-  /**
-   * Get a collection of models matching a given query.
-   *
-   * @param {Object} query The query to match against.
-   * @param {String} tableName The query to match against.
-   * @returns {Array} An array holding resultant models.
-   */
-  fetchFirstObj(query = {}, tableName = this.table, queryNot = {}) {
-    return db(tableName).select().where(query).whereNot(queryNot).first();
-  }
-
-  /**
-   * Get a collection of models matching a given query.
-   *
-   * @param {Object} query The query to match against.
-   * @param {Object} opts Options.
-   * @param {String} tableName The query to match against.
-   * @returns {Array} An array holding resultant models.
-   */
-  fetchObjWithSingleRecord(query = {}, opts = {}, tableName = this.table) {
-    return db(tableName)
-      .select(db.raw(opts))
-      .where(query)
-      .first()
-      .then((row) => {
-        return row;
-      });
-  }
-
-  /**
-   * Get a collection of models matching a given query.
-   *
-   * @param {Object} query The query to match against.
-   * @param {Object} opts Options.
-   * @param {String} tableName The query to match against.
-   * @param {Object} orderby
-   * @param {Object} order
-   * @returns {Array} An array holding resultant models.
-   */
-  fetchObjWithSelectedFields(
-    query = {},
-    opts = {},
-    tableName = this.table,
-    orderby,
-    order
-  ) {
-    let prepareQuery = db(tableName).select(opts).where(query);
-
-    if (orderby !== undefined && order !== undefined) {
-      prepareQuery = prepareQuery.orderBy(orderby, order);
+        return db(tableName)
+            .insert(prepareQuery);
     }
-    prepareQuery = prepareQuery.map((res) => {
-      return res;
-    });
 
-    return prepareQuery;
-  }
-
-  /**
-   * Get a collection of models matching a given query.
-   *
-   * @param {Object} query The query to match against.
-   * @param {Object} opts Options.
-   * @param {String} tableName The query to match against.
-   * @param {Object} orderBy Order by.
-   * @param {String} order Order.
-   * @returns {Array} An array holding resultant models.
-   */
-  fetchObjWithSelectedFieldsOrderBy(
-    query = {},
-    opts = {},
-    tableName = this.table,
-    orderBy,
-    order
-  ) {
-    return db(tableName)
-      .select(opts)
-      .where(Util.toSnake(query))
-      .orderBy(orderBy, order)
-      .map((res) => {
-        return res;
-      });
-  }
-
-  /**
-   * Get a collection of models matching a given query.
-   *
-   * @param {Object} query The query to match against.
-   * @param {Object} wherein The query to match against.
-   * @param {String} tableName The query to match against.
-   * @returns {Array} An array holding resultant models.
-   */
-  fetchObjWhereIn(query = {}, wherein = [], tableName = this.table) {
-    let prepareQuery = db(tableName).select().where(query);
-
-    if (wherein.length > 0) {
-      prepareQuery = prepareQuery.whereIn("id", wherein);
+    /**
+     * For updating new properties to table.
+     * @param {*} properties 
+     * @param {*} query 
+     * @param {*} tableName 
+     * @returns 
+     */
+    async updateObj(properties, query = {}, tableName) {
+        try {
+            const res = await db(tableName)
+                .update(properties)
+                .where(query);
+            return res;
+        } catch (error) {
+            logger.error("Base model error:", error);
+            return error;
+        }
     }
-    prepareQuery = prepareQuery.map((res) => {
-      return res;
-    });
 
-    return prepareQuery;
-  }
+    /**
+     * Delete the records against query on the table. 
+     * @param {*} query 
+     * @param {*} tableName 
+     * @returns 
+     */
+    deleteObj(query = {}, tableName) {
 
-  /**
-   * Inserts a new model into the database then returns an instantiation of the model.
-   *
-   * @param {Object} properties The Model properties.
-   * @param {String} tableName The query to match against.
-   * @returns {*} An instantiation of the model.
-   */
-  createObj(insertdata, tableName = this.table) {
-    let prepareQuery = insertdata;
+        return db(tableName)
+            .where(query)
+            .del()
+            .then((res) => {
+                return res;
+            });
+    }
 
-    return db(tableName).insert(prepareQuery);
+    /**
+     * For truncate table
+     * @param {*} tableName 
+     * @returns 
+     */
+    async truncateTable(tableName) {
+        try {
+            await Promise.all([
+                db.raw('SET foreign_key_checks = 0'),
+                db(tableName).truncate(),
+                db.raw('SET foreign_key_checks = 1')
+            ]);
 
-    prepareQuery.spread((res) => {
-      return res;
-    });
-  }
+        } catch (error) {
+            logger.error("Base model error:", error);
+            return error;
+        }
+    }
 
-  /**
-   * Saves the properties currently set on the model.
-   *
-   * @param {Object} properties The properties to update.
-   * @param {Object} query Where clause for updating.
-   * @param {String} tableName The query to match against.
-   * @returns {Array} A collection of the updated models.
-   */
-  updateObj(properties, query = {}, tableName = this.table) {
-    return db(tableName)
-      .update(properties)
-      .where(query)
-      .then((res) => {
-        return res;
-      });
-  }
+    /**
+      * To get count 
+      * @param {*} tableName 
+      * @param {*} query 
+      * @returns 
+      */
+    getCount(tableName, query = {}) {
+        return db(tableName)
+            .where(query)
+            .count('* as count')
+            .first();
+    }
 
-  /**
-   * Delete the records against query on the model.
-   *
-   * @param {Object} query Where clause for delete data.
-   * @param {String} tableName The Table name to match against.
-   * @returns {Array} A collection of the updated models.
-   */
-  deleteObj(query = {}, tableName = this.table) {
-    return db(tableName)
-      .where(query)
-      .del()
-      .then((res) => {
-        return res;
-      });
-  }
+    /**
+     * Fetch an object from the database based on given query parameters.
+     *
+     * @param {Object} query The query to match against.
+     * @param {String} tableName The table to query.
+     * @param {Object} [orQuery={}] Optional OR query to match against.
+     * @param {Object} [queryNot={}] Optional query for negation.
+     * @param {String} [orderByColumn=null] Optional column to order by.
+     * @param {String} [orderDirection='asc'] Optional direction for ordering (asc or desc).
+     * @returns {Object} The resulting object or null.
+     */
+    async fetchSingleObj(query = {}, tableName, orQuery = {}, queryNot = {}, orderByColumn = 'id', orderDirection = 'asc') {
+        let prepareQuery =
+            db(tableName).select().where(query);
 
-  /**
-   * Saves the properties currently set on the model.
-   *
-   * @param {String} tableName The query to match against.
-   * @param {Object} query The properties to update.
-   * @returns {Array} A collection of the updated models.
-   */
-  getCount(tableName = this.table, query = {}) {
-    return db(tableName)
-      .count({
-        count: "*",
-      })
-      .where(query)
-      .then((res) => {
-        return res[0].count;
-      });
-  }
+        // Apply optional OR query if provided
+        if (orQuery) {
+            prepareQuery.orWhere(orQuery);
+        }
 
-  // Query to truncate table
-  async truncateTable(tableName) {
-    return db
-      .raw("SET foreign_key_checks = 0")
-      .then(function (res) {
-        return db.truncate(tableName).then(function (res) {
-          return db.raw("SET foreign_key_checks = 1");
-        });
-      })
-      .catch((err) => {
-        return err;
-      });
-  }
+        // Apply optional WHERE NOT query if provided
+        if (queryNot) {
+            prepareQuery.whereNot(queryNot);
+        }
 
-  /*
-    * check is email used 
-    @query  where condition
+        // Apply optional ordering if an orderBy column is provided
+        if (orderByColumn) {
+            prepareQuery.orderBy(orderByColumn, orderDirection);
+        }
+
+        // Return the first match
+        prepareQuery.first();
+
+        return prepareQuery;
+    }
+
+    /**
+     * Get all rows from table
+     * @param {*} tableName 
+     * @param {*} orderBy 
+     * @returns 
+     */
+    fetchAll(tableName = this.table, orderBy = 'asc') {
+        return db(tableName)
+            .select()
+            .orderBy('id', orderBy)
+            .then((res) => {
+                return res;
+            });
+    }
+
+    /**
+     * Get a collection of models matching a given query.
+     * @param {*} query 
+     * @param {*} joinKey 
+     * @param {*} joinTable 
+     * @param {*} tableKey 
+     * @param {*} tableName 
+     * @param {*} first 
+     * @returns 
+     */
+    fetchJoinObj(query = {}, joinKey, joinTable, tableKey, tableName = this.table, first = true) {
+        var result = db(tableName)
+            .select(db.raw(`*`))
+            .join(joinTable, `${tableName}.${tableKey}`, `${joinTable}.${joinKey}`)
+            .where(query)
+        if (first == true) {
+
+            result.first()
+        }
+        return result;
+    }
+
+    /**
+     * Get a collection of models matching a given query.
+     *
+     * @param {Object} query The query to match against.
+     * @param {String} tableName The query to match against.
+     * @returns {Array} An array holding resultant models.
+     */
+    fetchObj(query = {}, tableName = this.table, orderBy = 'asc', search) {
+        var result = db(tableName)
+            .select()
+            .where(query)
+        if (search) {
+            result.where(builder => {
+                builder.where(`${tableName}.first_name`, 'like', `%${search}%`)
+                    .orWhere(`${tableName}.email`, 'like', `%${search}%`)
+                    .orWhere(`${tableName}.last_name`, 'like', `%${search}%`)
+            })
+        }
+
+        return result
+    }
+
+    /**
+         * Get a collection of models matching a given query.
+         *
+         * @param {Object} query The query to match against.
+         * @param {String} tableName The query to match against.
+         * @returns {Array} An array holding resultant models.
+         */
+    fetchJoinObjWithSelectedFields(query = {}, opts = [], joinKey, joinTable, tableKey, tableName = this.table, orderby, order, limit, offset) {
+        let prepareQuery = db(tableName)
+            .select(...opts)
+            .where(query)
+            .leftJoin(joinTable, `${tableName}.${tableKey}`, `${joinTable}.${joinKey}`);
+
+        if (orderby && order) {
+            prepareQuery = prepareQuery.orderBy(orderby, order);
+        }
+
+        if (limit !== undefined && offset !== undefined) {
+            prepareQuery = prepareQuery.limit(limit).offset(offset);
+        }
+
+        return prepareQuery;
+    }
+
+    /**
+     * Get a collection of models matching a given query.
+    *
+    * @param {Object} query The query to match against.
+    * @param {String} tableName The query to match against.
+    * @returns {Array} An array holding resultant models.
     */
-  checkIsEmailUsed = (query, table) => {
-    if (table === undefined) {
-      table = tableConstants.PH_USERS;
+    fetchFirstObj(query = {}, tableName = this.table, orQuery = {}, queryNot = {}) {
+        let prepareQuery = db(tableName)
+        prepareQuery.select()
+        prepareQuery.where(query)
+        prepareQuery.orWhere(orQuery)
+        prepareQuery.whereNot(queryNot)
+        prepareQuery.first();
+
+        return prepareQuery;
     }
-    return db(table).select("*").where(query).first();
-  };
 
-  /**
-   * checking admin existance with userID and DeviceId
-   * @param {*} query
-   * @returns
-   */
-  async checkAdminExistWithDevice(query) {
-    const queryResult = await db.raw(`CALL admin_exist_with_device(?,?)`, [
-      query.id,
-      query.device_id,
-    ]);
-    return queryResult[0][0][0];
-  }
+    /**
+     * Get a collection of models matching a given query.
+     *
+     * @param {Object} query The query to match against.
+     * @param {Object} opts Options.
+     * @param {String} tableName The query to match against.
+     * @returns {Array} An array holding resultant models.
+     */
+    fetchObjWithSingleRecord(query = {}, opts = {}, tableName = this.table, queryNot = {}) {
 
-  /**
-   * checking user existance with userID and DeviceId
-   * @param {*} query
-   * @returns
-   */
-  async checkUserExistWithDevice(query) {
-    const queryResult = await db.raw(`CALL user_exist_with_device(?,?)`, [
-      query.user_id,
-      query.device_id,
-    ]);
-    return queryResult[0][0][0];
-  }
+        return db(tableName)
+            .select(db.raw(opts))
+            .where(query)
+            .whereNot(queryNot)
+            .first()
+            .then((row) => {
 
-  /**
-   * truncate all the tables
-   * @returns
-   */
-  async truncateTables() {
-    const queryResult = await db.raw(`CALL truncate_tables()`);
-    return queryResult[0];
-  }
-
-  /**
-   * toggle user status active/inactive
-   * @param {*} query
-   * @returns
-   */
-  async toggleUserStatus(query) {
-    const queryResult = await db.raw(`CALL toggle_user_status(?)`, [
-      query.user_id,
-    ]);
-    return queryResult[0];
-  }
-
-  /**
-   * toggle user delete/undo
-   * @param {*} query
-   * @returns
-   */
-  async toggleUserDelete(query) {
-    const queryResult = await db.raw(`CALL toggle_user_delete(?)`, [
-      query.user_id,
-    ]);
-    return queryResult[0];
-  }
-
-  /**
-   * Asynchronous function to update records in a specified database table.
-   *
-   * @param {string} tableName - The name of the database table to be updated.
-   * @param {Array} ids - An array of identifiers (e.g., primary keys) specifying the records to update.
-   * @param {string} columnName - The name of the column representing the identifier in the database table.
-   * @param {Object} properties - An object containing the column-value pairs to be updated in the records.
-   * @returns {Promise} - A promise representing the completion of the update operation.
-   *
-   */
-  async updateData(tableName, ids, columnName, properties) {
-    return this.db(tableName).whereIn(columnName, ids).update(properties);
-  }
-
-  /**
-   * Asynchronous function to delete records from a specified database table.
-   *
-   * @param {string} tableName - The name of the database table from which records will be deleted.
-   * @param {Array} ids - An array of identifiers (e.g., primary keys) specifying the records to delete.
-   * @param {string} columnName - The name of the column representing the identifier in the database table.
-   * @returns {Promise} - A promise representing the completion of the delete operation.
-   */
-  async deleteData(tableName, ids, columnName) {
-    return this.db(tableName).whereIn(columnName, ids).del();
-  }
-
-  /**
-   * Checks the uniqueness of a column value in a table, optionally excluding a record with a given ID.
-   *
-   * @param {string} tableName - The name of the table to check for uniqueness.
-   * @param {string} columnName - The name of the column to check for uniqueness.
-   * @param {any} columnValue - The value to check for uniqueness.
-   * @param {number|null} id - The ID of the record to exclude from the uniqueness check (optional).
-   * @returns {boolean} - Returns true if the column value is unique, false otherwise.
-   */
-   async checkUniqueness(tableName, columnName, columnValue, companyId, excludeColumn = null, excludeValue = null) {
-    try {
-      // Construct the query to check for the existence of the column value
-      let query = this.db(tableName).where(columnName, columnValue).where('company_id', companyId);;
-      // If an exclude column and value are provided, exclude the record with that column value from the check
-      if (excludeColumn !== null && excludeValue !== null) {
-        query = query.whereNot(excludeColumn, excludeValue);
-      }
-      // Retrieve the first matching record
-      const result = await query.first();
-      // Return true if no matching record is found, indicating uniqueness
-      return !result;
-    } catch (error) {
-      // Log any errors that occur during the uniqueness check
-      console.log(error);
-      // Throw the error to propagate it up to the caller
-      throw error;
+                return row;
+            });
     }
-   }
+
+    /**
+     * Get a collection of models matching a given query.
+     *
+     * @param {Object} query The query to match against.
+     * @param {Object} opts Options.
+     * @param {String} tableName The query to match against.
+     * @param {Object} orderby
+     * @param {Object} order
+     * @returns {Array} An array holding resultant models.
+     */
+    fetchObjWithSelectedFields(query = {}, opts = {}, tableName = this.table, orderby, order, limit, offset) {
+        let prepareQuery = db(tableName);
+        prepareQuery.select(opts);
+        prepareQuery.where(query);
+
+        if (orderby !== undefined && order !== undefined) {
+            prepareQuery = prepareQuery.orderBy(orderby, order);
+        }
+
+        if (limit !== undefined && offset !== undefined) {
+            prepareQuery = prepareQuery.limit(limit).offset(offset);
+        }
+
+        prepareQuery = prepareQuery.then((res) => {
+            return res;
+        });
+
+        return prepareQuery;
+    }
+
+    /**
+     * Get a collection of models matching a given query.
+     *
+     * @param {Object} query The query to match against.
+     * @param {Object} wherein The query to match against.
+     * @param {String} tableName The query to match against.
+     * @returns {Array} An array holding resultant models.
+     */
+    fetchObjWhereIn(query = {}, whereinkey, wherein = [], tableName = this.table) {
+        let prepareQuery = db(tableName)
+        prepareQuery.select()
+        prepareQuery.where(query);
+
+        if (wherein.length > 0) {
+            prepareQuery = prepareQuery.whereIn(whereinkey, wherein);
+        }
+
+        prepareQuery = prepareQuery.then((res) => {
+            return res;
+        });
+
+        return prepareQuery;
+
+    }
 
 }
 export default BaseModel;
