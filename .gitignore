@@ -106,11 +106,6 @@ dist
 # profile & gallery Images 
 uploads/
 
-#yarn lock file no need to upload
-yarn.lock
-
-#package-lock.json file
-package-lock.json
 #editor files
 .vscode/
 
