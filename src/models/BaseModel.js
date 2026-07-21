@@ -1,6 +1,7 @@
 import knexConfig from "~/config/knexfile";
 const db = knexConfig;
 import logger from "~/utils/logger";
+import tableConstants from "~/constants/tableConstants";
 
 /**
  * Define base model
@@ -298,6 +299,29 @@ class BaseModel {
 
         return prepareQuery;
 
+    }
+
+    /**
+     * Fetch a user device record by user id and device id.
+     */
+    fetchUserDevice(userId, deviceId) {
+        return db(tableConstants.USER_DEVICES)
+            .select(['id', 'device_id', 'device_token', 'device_type', 'refresh_token', 'refresh_token_expires_at'])
+            .where({ user_id: userId, device_id: deviceId })
+            .first();
+    }
+
+    /**
+     * Check whether a user is logged in on the given device.
+     */
+    checkUserExistWithDevice(query) {
+        return db(tableConstants.USER_DEVICES)
+            .select(['id'])
+            .where({
+                user_id: query.id,
+                device_id: query.device_id
+            })
+            .first();
     }
 
 }

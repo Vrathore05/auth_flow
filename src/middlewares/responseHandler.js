@@ -29,7 +29,7 @@ class responseHandler {
      */
     sendErrorResponse(request, response, HttpStatus, responseData) {
         const responseObj = {
-            "message": responseData.message === undefined ? null : responseData.message,
+            "message": responseData.message,
             "code": responseData.code === undefined ? null : responseData.code,
             "data": responseData.data
         };

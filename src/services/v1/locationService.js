@@ -33,7 +33,7 @@ class locationService {
             return await this.commonHelpers.prepareResponse(StatusCodes.OK, 'SUCCESS', countryList);
         } catch (error) {
             this.logger.error(error);
-            return await this.commonHelpers.prepareResponse(StatusCodes.INTERNAL_SERVER_ERROR, 'INTERNAL_SERVER_ERROR');
+            return await this.commonHelpers.prepareResponse(StatusCodes.INTERNAL_SERVER_ERROR, 'INTERNAL_ERROR');
         }
     } 
 
@@ -73,7 +73,7 @@ class locationService {
         
     } catch (error) {
         this.logger.error(error);
-        return await this.commonHelpers.prepareResponse(StatusCodes.INTERNAL_SERVER_ERROR,'INTERNAL_SERVER_ERROR');
+        return await this.commonHelpers.prepareResponse(StatusCodes.INTERNAL_SERVER_ERROR,'INTERNAL_ERROR');
     }
     }
 
@@ -113,7 +113,7 @@ class locationService {
             return await this.commonHelpers.prepareResponse(StatusCodes.OK, 'SUCCESS', districtList);
         } catch (error) {
             this.logger.error(error);
-            return await this.commonHelpers.prepareResponse(StatusCodes.INTERNAL_SERVER_ERROR, 'INTERNAL_SERVER_ERROR');
+            return await this.commonHelpers.prepareResponse(StatusCodes.INTERNAL_SERVER_ERROR, 'INTERNAL_ERROR');
         }
     }       
 

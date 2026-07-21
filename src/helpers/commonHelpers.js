@@ -16,22 +16,31 @@ const dateTimeObj = new DateTimeUtil();
 
 // get token expire time
 async function getTokenExpireTime(token) {
-    //verify token to get token payload
-    const tokenPayload = await verifyJwtTokenData(token);
+    if (!token || typeof token !== 'string') {
+        return false;
+    }
 
-    // Convert expiration timestamp to a Date object
-    const expirationDate = new Date(tokenPayload.exp * 1000); //Convert seconds into milliseconds
+    const tokenPayload = jwt.decode(token);
+
+    if (!tokenPayload?.exp) {
+        return false;
+    }
+
+    const expirationDate = new Date(tokenPayload.exp * 1000);
+
+    if (Number.isNaN(expirationDate.getTime())) {
+        return false;
+    }
+
     const tokenExpireDate = expirationDate.toISOString();
-
-    // Calculate remaining time in minutes until expiration
-    const currentTimeInSeconds = Math.floor(Date.now() / 1000); // Current time in seconds
-    const remainingTimeInSeconds = tokenPayload.exp - currentTimeInSeconds; // remaining time in seconds
-    const tokenExpireMinutes = Math.round(remainingTimeInSeconds / 60, 2); // Convert seconds in minutes
+    const currentTimeInSeconds = Math.floor(Date.now() / 1000);
+    const remainingTimeInSeconds = tokenPayload.exp - currentTimeInSeconds;
+    const tokenExpireMinutes = Math.max(0, Math.round(remainingTimeInSeconds / 60));
 
     return {
-        "tokenExpireDateTime": tokenExpireDate,
-        "tokenExpireMinutes": tokenExpireMinutes
-    }
+        tokenExpireDateTime: tokenExpireDate,
+        tokenExpireMinutes: tokenExpireMinutes
+    };
 }
 
 
@@ -285,14 +294,50 @@ function generateReferralCode() {
     return `${part1}-${part2}`;
 }
 
+async function getAuthTokenResponse(userId, deviceId) {
+    const encryptUserId = encrypt(userId);
+
+    const accessTokenData = {
+        user_id: encryptUserId,
+        device_id: deviceId,
+        token_type: commonConstants.TOKEN_TYPE.ACCESS
+    };
+
+    const refreshTokenData = {
+        user_id: encryptUserId,
+        device_id: deviceId,
+        token_type: commonConstants.TOKEN_TYPE.REFRESH
+    };
+
+    const token = await JwtAuthSecurityObj.generateJwtToken(accessTokenData, false);
+    const refreshToken = await JwtAuthSecurityObj.generateJwtToken(refreshTokenData, true);
+
+    if (typeof token !== 'string' || typeof refreshToken !== 'string') {
+        return false;
+    }
+
+    const tokenExpireTime = await getTokenExpireTime(token);
+    const refreshTokenExpireTime = await getTokenExpireTime(refreshToken);
+
+    if (!tokenExpireTime || !refreshTokenExpireTime) {
+        return false;
+    }
+
+    return {
+        token,
+        token_expire_time: tokenExpireTime,
+        refresh_token: refreshToken,
+        refresh_token_expire_time: refreshTokenExpireTime
+    };
+}
+
 async function getSignupResponse(userData, deviceId) {
     const {
-        id, first_name, middle_name, last_name, email, signup_type, image,
+        id, first_name, middle_name, last_name, email, signup_type,
         dial_code, phone_number, organization_name, self_refferal_code, title
     } = userData;
 
     const fullname = [first_name, middle_name, last_name].filter(Boolean).join(' ');
-    const encryptUserId = encrypt(id);
 
     const response = {
         fullname,
@@ -302,24 +347,18 @@ async function getSignupResponse(userData, deviceId) {
         dial_code,
         phone_number,
         organization_name,
-        self_refferal_code,
-        profile_img_filename: image || folderConstants.DEFAULT.USERS_DEFAULT_IMAGE
+        self_refferal_code
     };
 
-    const tokenData = {
-        user_id: encryptUserId,
-        device_id: deviceId
-    };
-
-    const token = await JwtAuthSecurityObj.generateJwtToken(tokenData);
-    if (token.error) {
+    const tokenResponse = await getAuthTokenResponse(id, deviceId);
+    if (!tokenResponse) {
         return false;
     }
 
-    response.token = token;
-    response.token_expire_time = await getTokenExpireTime(token);
-
-    return response;
+    return {
+        ...response,
+        ...tokenResponse
+    };
 }
 
 // Generate random password.
@@ -340,6 +379,7 @@ const commonHelpers = {
     normalizeDialCode,
     generateReferralCode,
     getSignupResponse,
+    getAuthTokenResponse,
     encrypt,
     decrypt,
     getLoginResponse,

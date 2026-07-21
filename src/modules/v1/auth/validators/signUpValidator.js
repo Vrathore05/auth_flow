@@ -113,20 +113,28 @@ const schema = {
                 maxLength: "Referral code may have maximum 30 characters."
             }
         },
-        language: {
-            type: "string",
-            minLength: 2,
-            maxLength: 6,
-            errorMessage: {
-                type: "Language must be a string.",
-                minLength: "Language should have minimum 2 characters.",
-                maxLength: "Language may have maximum 6 characters."
-            }
-        },
         otpType: {
             type: "string",
             enum: ["phone", "email"],
             errorMessage: { enum: "Invalid type. Allowed values: phone, email." }
+        },
+        signupMethod: {
+            type: "string",
+            enum: ["otp", "social"],
+            errorMessage: { enum: "Invalid signup method. Allowed values: otp, social." }
+        },
+        socialType: {
+            type: "string",
+            enum: ["google", "apple"],
+            errorMessage: { enum: "Invalid social type. Allowed values: google, apple." }
+        },
+        idToken: {
+            type: "string",
+            minLength: 10,
+            errorMessage: {
+                type: "Identity token must be a string.",
+                minLength: "Identity token is required for social signup."
+            }
         }
     },
     required: [
@@ -138,8 +146,22 @@ const schema = {
         "organizationName",
         "countryId",
         "stateId",
-        "districtId",
-        "otpType"
+        "districtId"
+    ],
+    allOf: [
+        {
+            if: {
+                properties: {
+                    signupMethod: { const: "social" }
+                }
+            },
+            then: {
+                required: ["socialType", "idToken"]
+            },
+            else: {
+                required: ["otpType"]
+            }
+        }
     ],
     additionalProperties: true
 };

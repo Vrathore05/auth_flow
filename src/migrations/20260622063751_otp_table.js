@@ -19,7 +19,16 @@ exports.up = function(knex) {
       .defaultTo(false)
       .comment('0: not verified, 1: verified');
     table.timestamp('otp_expire_at').nullable();
+    table
+      .integer('attempt_count')
+      .unsigned()
+      .notNullable()
+      .defaultTo(0)
+      .comment('Failed verification attempts');
+    table.timestamp('last_sent_at').nullable();
     table.timestamp('created_at').defaultTo(knex.fn.now());
+    table.index(['email', 'verification_steps'], 'otps_email_step_idx');
+    table.index(['dial_code', 'phone_number', 'verification_steps'], 'otps_phone_step_idx');
   });
 };
 

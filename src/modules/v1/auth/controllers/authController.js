@@ -6,72 +6,50 @@ class authController {
         this.responseHandler = responseHandler
     }
 
-    // send OTP controller
-    async sendOtp(req, res, next) {
-        const returnData = await this.authService.sendOtpService(req.body);
-        await this.responseHandler.handleServiceResponse(req, res, returnData);
+    async handleRequest(req, res, serviceCall) {
+        try {
+            const returnData = await serviceCall();
+            await this.responseHandler.handleServiceResponse(req, res, returnData);
+        } catch (error) {
+            await this.responseHandler.handleServiceResponse(req, res, {
+                status_code: 500,
+                code: 500,
+                response: {}
+            });
+        }
     }
 
-    //verify otp controller
-    async verifyOtp(req, res, next) {
-        const returnData = await this.authService.verifyOtp(req.body);
-        await this.responseHandler.handleServiceResponse(req, res, returnData);
+    async sendOtp(req, res) {
+        await this.handleRequest(req, res, () => this.authService.sendOtpService(req.body));
     }
 
-    //get country list controller
-    async getCountryList(req, res, next) {
-        const returnData = await this.locationService.getCountryList(req.query);
-        await this.responseHandler.handleServiceResponse(req, res, returnData);
+    async verifyOtp(req, res) {
+        await this.handleRequest(req, res, () => this.authService.verifyOtp(req.body, req.headers));
     }
 
-    //get state list controller
-    async getStateList(req, res, next) {
-        const returnData = await this.locationService.getStateList(req.query);
-        await this.responseHandler.handleServiceResponse(req, res, returnData);
+    async refreshToken(req, res) {
+        await this.handleRequest(req, res, () => this.authService.refreshTokenService(req.body, req.headers));
     }
 
-    //get district list controller
-    async getDistrictList(req, res, next) {
-        const returnData = await this.locationService.getDistrictList(req.query);
-        await this.responseHandler.handleServiceResponse(req, res, returnData);
+    async verifySocial(req, res) {
+        await this.handleRequest(req, res, () => this.authService.verifySocialService(req.body, req.headers));
     }
 
-    // normal signup controller (OTP-verified)
-    async signUp(req, res, next) {
-        const returnData = await this.authService.signUpService(req.body, req.headers);
-        await this.responseHandler.handleServiceResponse(req, res, returnData);
+    async getCountryList(req, res) {
+        await this.handleRequest(req, res, () => this.locationService.getCountryList(req.query));
     }
 
-    // login controller
-    async login(req, res, next) {
-        const returnData = await this.authService.normalLoginService(req.body, req.headers);
-        await this.responseHandler.handleServiceResponse(req, res, returnData);
+    async getStateList(req, res) {
+        await this.handleRequest(req, res, () => this.locationService.getStateList(req.query));
     }
 
-    // normal & social signup controller
-    async normalSignup(req, res, next) {
-        const returnData = await this.authService.normalSignupService(req.body, req.files, req.headers);
-        await this.responseHandler.handleServiceResponse(req, res, returnData);
+    async getDistrictList(req, res) {
+        await this.handleRequest(req, res, () => this.locationService.getDistrictList(req.query));
     }
 
-    //Forgot password through mail
-    async forgotPassword(req, res, next) {
-        const returnData = await this.authService.forgotPasswordService(req.body);
-        await this.responseHandler.handleServiceResponse(req, res, returnData);
-    }
-
-    // Reset password
-    async resetPassword(req, res, next) {
-        const returnData = await this.authService.resetPassword(req.body);
-        await this.responseHandler.handleServiceResponse(req, res, returnData);
-    }
-
-    // get user profile picture without authentication
-    async getProfileImg(req, res, next) {
-        const returnData = await this.authService.getProfileImg(req.query, req.params);
-        await this.responseHandler.handleServiceResponse(req, res, returnData);
+    async signUp(req, res) {
+        await this.handleRequest(req, res, () => this.authService.signUpService(req.body, req.headers));
     }
 }
 
 module.exports = authController;
-

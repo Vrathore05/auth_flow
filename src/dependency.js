@@ -23,6 +23,7 @@ container.register({
   commonHelpers: asValue(require("~/helpers/commonHelpers").default),
   locationService: asClass(require('~/services/v1/locationService')),
   twilioTextMessage: asClass(require('~/libraries/Twilio')).singleton(),
+  SocialAuth: asClass(require('~/libraries/SocialAuth')).singleton(),
   BaseModel: asClass(require('~/models/BaseModel').default),
 });
 

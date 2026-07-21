@@ -16,7 +16,7 @@ class Email {
                 layoutsDir: path.resolve('./views/layouts'),
                 defaultLayout: '',
             },
-            viewPath: path.resolve('./views/emails'),
+            viewPath: path.resolve('./src/emails'),
             extName: '.hbs',
         };
 

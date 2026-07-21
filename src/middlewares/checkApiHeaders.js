@@ -20,7 +20,7 @@ const checkApiHeaders = async (req, res, next) => {
     apiEndPoint = apiEndPoint.toLowerCase();
     const api_key = process.env.API_KEY;
 
-    if (apiEndPoint === 'login' || apiEndPoint === 'signup' ) {
+    if (['login', 'signup', 'refreshtoken', 'verifysocial', 'verifyotp'].includes(apiEndPoint)) {
 
         const requiredHeaders = [
             { key: "device-id", message: "device id is missing." },

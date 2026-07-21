@@ -11,7 +11,7 @@ import tableConstants from "~/constants/tableConstants";
  */
 class authService {
 
-    constructor({ authModel, DateTimeUtil, passwordHash, logger, Email, JwtAuthSecurity, commonHelpers, twilioTextMessage }) {
+    constructor({ authModel, DateTimeUtil, passwordHash, logger, Email, JwtAuthSecurity, commonHelpers, twilioTextMessage, SocialAuth }) {
         this.authModel = authModel;
         this.DateTimeUtil = DateTimeUtil;
         this.passwordHash = passwordHash;
@@ -20,6 +20,132 @@ class authService {
         this.JwtAuthSecurity = JwtAuthSecurity;
         this.commonHelpers = commonHelpers;
         this.twilioTextMessage = twilioTextMessage;
+        this.SocialAuth = SocialAuth;
+    }
+
+    /**
+     * Convert token expiry metadata to MySQL datetime format.
+     */
+    formatRefreshTokenExpiryForDb(refreshTokenExpireTime) {
+        if (!refreshTokenExpireTime?.tokenExpireDateTime) {
+            return null;
+        }
+
+        return this.DateTimeUtil.changeFormat(
+            refreshTokenExpireTime.tokenExpireDateTime,
+            'YYYY-MM-DD HH:mm:ss'
+        );
+    }
+
+    /**
+     * Upsert device record and persist refresh token for the session.
+     */
+    async upsertUserDevice(userId, requestHeader, refreshToken, refreshTokenExpireTime) {
+        const currentTime = this.DateTimeUtil.getCurrentTimeObjForDB();
+        const deviceId = requestHeader['device-id'];
+        const existingDevice = await this.authModel.fetchObjWithSingleRecord(
+            { user_id: userId, device_id: deviceId },
+            ['id'],
+            tableConstants.USER_DEVICES
+        );
+
+        const deviceData = {
+            device_token: requestHeader['device-token'],
+            device_type: requestHeader['device-type'],
+            refresh_token: refreshToken,
+            refresh_token_expires_at: this.formatRefreshTokenExpiryForDb(refreshTokenExpireTime),
+            updated_at: currentTime
+        };
+
+        if (existingDevice) {
+            await this.authModel.updateObj(deviceData, { id: existingDevice.id }, tableConstants.USER_DEVICES);
+            return existingDevice.id;
+        }
+
+        const [deviceRowId] = await this.authModel.createObj({
+            user_id: userId,
+            device_id: deviceId,
+            ...deviceData,
+            created_at: currentTime
+        }, tableConstants.USER_DEVICES);
+
+        return deviceRowId;
+    }
+
+    /**
+     * Build authenticated response with access + refresh tokens.
+     */
+    async buildAuthResponse(userDetail, requestHeader) {
+        const tokenResponse = await this.commonHelpers.getAuthTokenResponse(
+            userDetail.id,
+            requestHeader['device-id']
+        );
+
+        if (!tokenResponse) {
+            return null;
+        }
+
+        await this.upsertUserDevice(
+            userDetail.id,
+            requestHeader,
+            tokenResponse.refresh_token,
+            tokenResponse.refresh_token_expire_time
+        );
+
+        const fullname = [userDetail.first_name, userDetail.middle_name, userDetail.last_name]
+            .filter(Boolean)
+            .join(' ');
+
+        return {
+            fullname,
+            email: userDetail.email,
+            title: userDetail.title,
+            signup_type: userDetail.signup_type,
+            dial_code: userDetail.dial_code,
+            phone_number: userDetail.phone_number,
+            organization_name: userDetail.organization_name,
+            self_refferal_code: userDetail.self_refferal_code,
+            ...tokenResponse
+        };
+    }
+
+    /**
+     * Fetch active user by phone or email identifier.
+     */
+    async findUserByIdentifier(otpType, dialCode, phoneNumber, email) {
+        const where = {
+            is_deleted: commonConstants.STATUS.NOT_DELETED,
+            status: commonConstants.STATUS.ACTIVE
+        };
+
+        if (otpType === commonConstants.OTP_TYPE.PHONE) {
+            where.dial_code = dialCode;
+            where.phone_number = String(phoneNumber);
+        } else {
+            where.email = email;
+        }
+
+        return this.authModel.fetchObjWithSingleRecord(
+            where,
+            [
+                'id', 'first_name', 'middle_name', 'last_name', 'email', 'signup_type',
+                'dial_code', 'phone_number', 'organization_name', 'self_refferal_code', 'title',
+                'status', 'is_deleted'
+            ],
+            tableConstants.USERS
+        );
+    }
+
+    /**
+     * Check OTP resend cooldown to prevent abuse.
+     */
+    isOtpResendTooSoon(lastSentAt) {
+        if (!lastSentAt) {
+            return false;
+        }
+
+        const cooldownMs = commonConstants.OTP.RESEND_COOLDOWN_SECONDS * 1000;
+        return (Date.now() - new Date(lastSentAt).getTime()) < cooldownMs;
     }
 
     /**
@@ -151,54 +277,289 @@ class authService {
 
    /**
     * Verify otp service
-    * @param {*} requestData 
-    * @returns 
+    * @param {*} requestData
+    * @param {*} requestHeader
+    * @returns
     */
-    async verifyOtp( requestData ) {
+    async verifyOtp(requestData, requestHeader = {}) {
         try {
-            let { dialCode, phoneNumber, email, otpCode, verificationSteps, otpType  } = requestData;
+            let { dialCode, phoneNumber, email, otpCode, verificationSteps, otpType } = requestData;
 
             if (otpType === commonConstants.OTP_TYPE.PHONE) {
                 dialCode = this.commonHelpers.normalizeDialCode(dialCode);
+            } else {
+                email = email.trim().toLowerCase();
             }
 
-            //Get opt data is available or not
-            let where = {
-                verify_status: commonConstants.STATUS.NO, 
-                verification_steps: verificationSteps
-            } 
+            otpCode = String(otpCode).trim();
 
-            if(otpType === commonConstants.OTP_TYPE.PHONE){
+            let where = {
+                verify_status: commonConstants.STATUS.NO,
+                verification_steps: verificationSteps
+            };
+
+            if (otpType === commonConstants.OTP_TYPE.PHONE) {
                 where.dial_code = dialCode;
-                where.phone_number = phoneNumber;
-            }else{
+                where.phone_number = String(phoneNumber);
+            } else {
                 where.email = email;
             }
-           
-            const otpData = await this.authModel.fetchObjWithSingleRecord(where, ['id', 'otp_code', 'otp_expire_at'],tableConstants.OTPS);
-            
-            if( !otpData ) {
-                return await this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'MOBILE_NUMBER_OR_SOME_INFO_IS_INCORRECT')
+
+            const otpData = await this.authModel.fetchObjWithSingleRecord(
+                where,
+                ['id', 'otp_code', 'otp_expire_at'],
+                tableConstants.OTPS
+            );
+
+            if (!otpData) {
+                return await this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'MOBILE_NUMBER_OR_SOME_INFO_IS_INCORRECT');
             }
 
             if (otpData.otp_expire_at && new Date(otpData.otp_expire_at) < new Date()) {
+                await this.authModel.deleteObj({ id: otpData.id }, tableConstants.OTPS);
                 return await this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'OTP_EXPIRED');
             }
 
-            //check otp
-            if( otpCode != otpData.otp_code ) {
-                return await this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'INCORRECT_OTP')
+            if (String(otpData.otp_code) !== otpCode) {
+                return await this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'INCORRECT_OTP');
             }
 
-            await this.authModel.updateObj({verify_status: commonConstants.STATUS.YES}, {"id": otpData.id}, tableConstants.OTPS);
+            await this.authModel.updateObj({ verify_status: commonConstants.STATUS.YES }, { id: otpData.id }, tableConstants.OTPS);
+
+            if (verificationSteps === commonConstants.VERIFICATION_STEPS.LOGIN) {
+                return await this.completeOtpLogin(otpType, dialCode, phoneNumber, email, otpData.id, requestHeader);
+            }
 
             return await this.commonHelpers.prepareResponse(StatusCodes.OK, 'SUCCESS');
 
-        }catch( error ) {
+        } catch (error) {
             this.logger.error(error);
-            return await this.commonHelpers.prepareResponse(StatusCodes.INTERNAL_SERVER_ERROR, 'INTERNAL_SERVER_ERROR');
+            return await this.commonHelpers.prepareResponse(StatusCodes.INTERNAL_SERVER_ERROR, 'INTERNAL_ERROR');
         }
-    } 
+    }
+
+    /**
+     * Complete OTP login and return access + refresh tokens.
+     */
+    async completeOtpLogin(otpType, dialCode, phoneNumber, email, otpId, requestHeader) {
+        const userDetail = await this.findUserByIdentifier(otpType, dialCode, phoneNumber, email);
+
+        if (!userDetail) {
+            return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'USER_NOT_FOUND');
+        }
+
+        if (userDetail.status !== commonConstants.STATUS.ACTIVE) {
+            return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'INACTIVE_USER');
+        }
+
+        if (userDetail.is_deleted === commonConstants.STATUS.DELETED) {
+            return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'USER_ACCOUNT_DELETED');
+        }
+
+        const responseData = await this.buildAuthResponse(userDetail, requestHeader);
+
+        if (!responseData) {
+            return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'LOGIN_RESPONSE_NOT_GET');
+        }
+
+        await this.authModel.deleteObj({ id: otpId }, tableConstants.OTPS);
+
+        return this.commonHelpers.prepareResponse(StatusCodes.OK, 'SUCCESS', responseData);
+    }
+
+    /**
+     * Refresh access token using a valid refresh token.
+     */
+    async refreshTokenService(requestData, requestHeader) {
+        try {
+            const refreshToken = requestData.refreshToken || requestHeader['refresh-token'];
+
+            if (!refreshToken) {
+                return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'REFRESH_TOKEN_REQUIRED');
+            }
+
+            const decoded = await this.JwtAuthSecurity.verifyJwtToken(refreshToken, true);
+
+            if (!decoded || decoded.token_type !== commonConstants.TOKEN_TYPE.REFRESH) {
+                return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'INVALID_REFRESH_TOKEN');
+            }
+
+            const userId = this.commonHelpers.decrypt(decoded.user_id);
+            const deviceId = decoded.device_id;
+
+            if (!userId || !deviceId) {
+                return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'INVALID_REFRESH_TOKEN');
+            }
+
+            const userDetail = await this.authModel.fetchObjWithSingleRecord(
+                {
+                    id: userId,
+                    is_deleted: commonConstants.STATUS.NOT_DELETED,
+                    status: commonConstants.STATUS.ACTIVE
+                },
+                [
+                    'id', 'first_name', 'middle_name', 'last_name', 'email', 'signup_type',
+                    'dial_code', 'phone_number', 'organization_name', 'self_refferal_code', 'title'
+                ],
+                tableConstants.USERS
+            );
+
+            if (!userDetail) {
+                return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'INVALID_REFRESH_TOKEN');
+            }
+
+            const deviceRecord = await this.authModel.fetchObjWithSingleRecord(
+                { user_id: userId, device_id: deviceId },
+                ['id', 'refresh_token', 'refresh_token_expires_at'],
+                tableConstants.USER_DEVICES
+            );
+
+            if (!deviceRecord || deviceRecord.refresh_token !== refreshToken) {
+                return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'INVALID_REFRESH_TOKEN');
+            }
+
+            if (deviceRecord.refresh_token_expires_at && new Date(deviceRecord.refresh_token_expires_at) < new Date()) {
+                return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'INVALID_REFRESH_TOKEN');
+            }
+
+            const headerDeviceId = requestHeader['device-id'];
+            if (headerDeviceId && headerDeviceId !== deviceId) {
+                return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'INVALID_REFRESH_TOKEN');
+            }
+
+            const responseData = await this.buildAuthResponse(userDetail, {
+                ...requestHeader,
+                'device-id': deviceId
+            });
+
+            if (!responseData) {
+                return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'LOGIN_RESPONSE_NOT_GET');
+            }
+
+            return this.commonHelpers.prepareResponse(StatusCodes.OK, 'SUCCESS', responseData);
+
+        } catch (error) {
+            this.logger.error('Error in refreshTokenService:', error);
+            return this.commonHelpers.prepareResponse(StatusCodes.INTERNAL_SERVER_ERROR, 'INTERNAL_ERROR');
+        }
+    }
+
+    /**
+     * Verify Google/Apple identity token for signup or login.
+     */
+    async verifySocialService(requestData, requestHeader) {
+        try {
+            const { socialType, idToken, verificationSteps } = requestData;
+            const verification = await this.SocialAuth.verifyIdentityToken(socialType, idToken);
+
+            if (!verification.status) {
+                return this.commonHelpers.prepareResponse(
+                    StatusCodes.BAD_REQUEST,
+                    verification.error || 'INVALID_SOCIAL_TOKEN'
+                );
+            }
+
+            const { socialId, email } = verification.profile;
+
+            const existingSocialUser = await this.authModel.fetchObjWithSingleRecord(
+                {
+                    social_id: socialId,
+                    social_type: socialType,
+                    is_deleted: commonConstants.STATUS.NOT_DELETED
+                },
+                [
+                    'id', 'first_name', 'middle_name', 'last_name', 'email', 'signup_type',
+                    'dial_code', 'phone_number', 'organization_name', 'self_refferal_code', 'title',
+                    'status', 'is_deleted', 'social_id'
+                ],
+                tableConstants.USERS
+            );
+
+            if (verificationSteps === commonConstants.VERIFICATION_STEPS.SIGNUP) {
+                if (existingSocialUser) {
+                    return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'USER_ALREADY_EXISTS');
+                }
+
+                if (email) {
+                    const existingEmailUser = await this.authModel.fetchObjWithSingleRecord(
+                        { email, is_deleted: commonConstants.STATUS.NOT_DELETED },
+                        ['id'],
+                        tableConstants.USERS
+                    );
+
+                    if (existingEmailUser) {
+                        return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'USER_ALREADY_EXISTS');
+                    }
+                }
+
+                return this.commonHelpers.prepareResponse(StatusCodes.OK, 'SUCCESS', {
+                    socialId,
+                    socialType,
+                    email: email || null,
+                    profileComplete: false
+                });
+            }
+
+            if (verificationSteps === commonConstants.VERIFICATION_STEPS.LOGIN) {
+                let userDetail = existingSocialUser;
+
+                if (!userDetail && email) {
+                    userDetail = await this.authModel.fetchObjWithSingleRecord(
+                        {
+                            email,
+                            is_deleted: commonConstants.STATUS.NOT_DELETED,
+                            status: commonConstants.STATUS.ACTIVE
+                        },
+                        [
+                            'id', 'first_name', 'middle_name', 'last_name', 'email', 'signup_type',
+                            'dial_code', 'phone_number', 'organization_name', 'self_refferal_code', 'title',
+                            'status', 'is_deleted', 'social_id'
+                        ],
+                        tableConstants.USERS
+                    );
+
+                    if (userDetail && !userDetail.social_id) {
+                        await this.authModel.updateObj(
+                            {
+                                social_id: socialId,
+                                social_type: socialType,
+                                signup_type: commonConstants.SIGNUP_TYPE.SOCIAL,
+                                updated_at: this.DateTimeUtil.getCurrentTimeObjForDB()
+                            },
+                            { id: userDetail.id },
+                            tableConstants.USERS
+                        );
+                    }
+                }
+
+                if (!userDetail) {
+                    return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'SOCIAL_ACCOUNT_NOT_FOUND');
+                }
+
+                if (userDetail.status !== commonConstants.STATUS.ACTIVE) {
+                    return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'INACTIVE_USER');
+                }
+
+                if (userDetail.is_deleted === commonConstants.STATUS.DELETED) {
+                    return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'USER_ACCOUNT_DELETED');
+                }
+
+                const responseData = await this.buildAuthResponse(userDetail, requestHeader);
+
+                if (!responseData) {
+                    return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'LOGIN_RESPONSE_NOT_GET');
+                }
+
+                return this.commonHelpers.prepareResponse(StatusCodes.OK, 'SUCCESS', responseData);
+            }
+
+            return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'INVALID_OTP_TYPE');
+
+        } catch (error) {
+            this.logger.error('Error in verifySocialService:', error);
+            return this.commonHelpers.prepareResponse(StatusCodes.INTERNAL_SERVER_ERROR, 'INTERNAL_ERROR');
+        }
+    }
 
     /**
      * Generate a unique self referral code for the new user.
@@ -276,7 +637,7 @@ class authService {
             let {
                 title, firstName, middleName, lastName, dialCode, phoneNumber, email,
                 organizationName, countryId, stateId, districtId, joinWithRefferalCode,
-                language, otpType
+                otpType
             } = requestData;
 
             dialCode = this.commonHelpers.normalizeDialCode(dialCode);
@@ -363,7 +724,6 @@ class authService {
                 middle_name: middleName || null,
                 last_name: lastName || null,
                 email,
-                language: language || commonConstants.DEFAULT_LANGUAGE,
                 dial_code: dialCode,
                 phone_number: phoneNumberStr,
                 phone_country_code: country.countries_iso,
@@ -388,29 +748,13 @@ class authService {
             const userDetail = await this.authModel.fetchObjWithSingleRecord(
                 { id: userId },
                 [
-                    'id', 'first_name', 'middle_name', 'last_name', 'email', 'signup_type', 'image',
+                    'id', 'first_name', 'middle_name', 'last_name', 'email', 'signup_type',
                     'dial_code', 'phone_number', 'organization_name', 'self_refferal_code', 'title'
                 ],
                 tableConstants.USERS
             );
 
-           if (userId) {
-                // data for insert  
-                var deviceDataInsert = {
-                    'user_id': userId,
-                    'device_id': requestHeader["device-id"],
-                    'device_token': requestHeader["device-token"],
-                    'device_type': requestHeader["device-type"],
-                    'created_at': currentTime,
-
-                };
-                await this.authModel.createObj(deviceDataInsert, tableConstants.USER_DEVICES);
-            }
-
-            const responseData = await this.commonHelpers.getSignupResponse(
-                userDetail,
-                requestHeader['device-id']
-            );
+            const responseData = await this.buildAuthResponse(userDetail, requestHeader);
 
             if (!responseData) {
                 return this.commonHelpers.prepareResponse(StatusCodes.BAD_REQUEST, 'LOGIN_RESPONSE_NOT_GET');

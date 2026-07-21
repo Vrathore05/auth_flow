@@ -13,8 +13,20 @@ const commonConstants = {
     EMAIL_TEMPLATE_URL: process.env.EMAIL_TEMPLATES || "./src/emails/", // Dynamic email templates path
     PASSWORD_SALT_ROUNDS: 10, // Ensure secure handling
     SIGNUP_TYPE: {
-        NORMAL: 1,
-        SOCIAL: 2,
+        NORMAL: 'normal',
+        SOCIAL: 'social'
+    },
+    SOCIAL_PROVIDER: {
+        GOOGLE: 'google',
+        APPLE: 'apple'
+    },
+    TOKEN_TYPE: {
+        ACCESS: 'access',
+        REFRESH: 'refresh'
+    },
+    OTP: {
+        MAX_VERIFY_ATTEMPTS: 5,
+        RESEND_COOLDOWN_SECONDS: 60
     },
     STATUS: {
         INACTIVE: 0,
@@ -66,11 +78,6 @@ const commonConstants = {
         SIGNUP: 'signUp',
         FORGOT_PASSWORD: 'forgotPassword',
         LOGIN: 'login'
-    },
-    SIGNUP_TYPE: {
-        NORMAL: 'normal',
-        SOCIAL: 'social'
-    },
-    DEFAULT_LANGUAGE: "en"
+    }
 };
 export default commonConstants;
