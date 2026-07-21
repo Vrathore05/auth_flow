@@ -27,12 +27,15 @@ const validateSchema = function(req, schema) {
         // get first error from validate
         var firstError = validate.errors[0];
  
-        const resMsg = firstError.keyword === 'required' 
-            ? `${commonHelpers.getResponseCode('REQUIRED_FIELD_MSG')} '${firstError.params.missingProperty}'`
-            : commonHelpers.getResponseCode(firstError.message);
+        const resMsg = firstError.keyword === 'required'
+            ? `The required field is missing '${firstError.params.missingProperty}'`
+            : firstError.message;
 
-        // set validation error response
-        const responseObj = { "message": resMsg, "data": normalise(validate.errors) };
+        const responseObj = {
+            "code": commonHelpers.getResponseCode('VALIDATION_ERROR'),
+            "message": resMsg,
+            "data": normalise(validate.errors)
+        };
         
         // return validation fail response
         return { 'status': false, 'status_code': StatusCodes.BAD_REQUEST, 'error': responseObj };

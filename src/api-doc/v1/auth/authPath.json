@@ -1,71 +1,47 @@
 {
     "components": {
         "send-otp": {
-            "summary": "Send OTP API.",
-            "description": "Send OTP for customer signup, login, or forgot password verification.",
-            "tags": [
-                "Auth"
-            ],
-            "consumes": [
-                "application/json"
-            ],
-            "produces": [
-                "application/json"
-            ],
+            "summary": "Send OTP",
+            "description": "Send a 6-digit OTP to a phone number or email for signup, login, or forgot-password flows.",
+            "tags": ["Auth"],
             "requestBody": {
+                "required": true,
                 "content": {
-                    "multipart/form-data": {
+                    "application/json": {
                         "schema": {
                             "type": "object",
-                            "required": [
-                                "otpType",
-                                "verificationSteps"
-                            ],
+                            "required": ["otpType", "verificationSteps"],
                             "properties": {
                                 "otpType": {
                                     "type": "string",
-                                    "description": "Select OTP type.",
-                                    "enum": [
-                                        "phone",
-                                        "email"
-                                    ],
+                                    "enum": ["phone", "email"],
                                     "example": "phone"
                                 },
-
-                                "dialCode": {
-                                    "type": "string",
-                                    "description": "Country dial code required when otpType is phone.",
-                                    "example": "+91"
-                                },
-
-                                "phoneNumber": {
-                                    "type": "string",
-                                    "description": "Phone number required when otpType is phone.",
-                                    "example": "9876543210"
-                                },
-
-                                "email": {
-                                    "type": "string",
-                                    "description": "Email required when otpType is email.",
-                                    "example": "user@gmail.com"
-                                },
-
                                 "verificationSteps": {
                                     "type": "string",
-                                    "description": "OTP verification purpose.",
-                                    "enum": [
-                                        "signUp",
-                                        "login",
-                                        "forgotPassword"
-                                    ],
+                                    "enum": ["signUp", "login", "forgotPassword"],
                                     "example": "signUp"
+                                },
+                                "dialCode": {
+                                    "type": "string",
+                                    "description": "Required when otpType is phone.",
+                                    "example": "91"
+                                },
+                                "phoneNumber": {
+                                    "type": "number",
+                                    "description": "Required when otpType is phone.",
+                                    "example": 9876543210
+                                },
+                                "email": {
+                                    "type": "string",
+                                    "format": "email",
+                                    "description": "Required when otpType is email.",
+                                    "example": "user@gmail.com"
                                 }
-
                             }
                         }
                     }
-                },
-                "required": true
+                }
             },
             "responses": {
                 "200": {
@@ -75,236 +51,105 @@
                             "schema": {
                                 "type": "object",
                                 "properties": {
-                                    "code": {
-                                        "type": "number",
-                                        "example": 200
-                                    },
-                                    "data": {}
+                                    "code": { "type": "integer", "example": 200 },
+                                    "data": { "type": "object", "example": {} }
                                 }
                             }
                         }
                     }
                 },
                 "400": {
-                    "description": "Validation errors.",
+                    "description": "Validation or business error.",
                     "content": {
                         "application/json": {
-                            "schema": {
-                                "oneOf": [
-                                    {
-                                        "properties": {
-                                            "code": {
-                                                "type": "integer",
-                                                "example": 100
-                                            },
-                                            "errors": {
-                                                "type": "array",
-                                                "example": [
-                                                    "device id is missing.",
-                                                    "device type is missing.",
-                                                    "device token is missing.",
-                                                    "api access key is missing."
-                                                ]
-                                            }
-                                        }
-                                    },
-                                    {
-                                        "description": "Inavlid OTP type",
-                                        "type": "object",
-                                        "properties": {
-                                            "code": {
-                                                "type": "integer",
-                                                "example": 129
-                                            },
-                                            "data": {}
-                                        }
-                                    },
-                                    {
-                                        "description": "Unable to send OTP please try again later",
-                                        "type": "object",
-                                        "properties": {
-                                            "code": {
-                                                "type": "integer",
-                                                "example": 130
-                                            },
-                                            "data": {}
-                                        }
-                                    },
-                                    {
-                                        "description": "User already exists",
-                                        "type": "object",
-                                        "properties": {
-                                            "code": {
-                                                "type": "integer",
-                                                "example": 131
-                                            },
-                                            "data": {}
-                                        }
-                                    },
-                                    {
-                                        "description": "User not found",
-                                        "type": "object",
-                                        "properties": {
-                                            "code": {
-                                                "type": "integer",
-                                                "example": 132
-                                            },
-                                            "data": {}
-                                        }
-                                    }
-                                ]
-                            }
+                            "schema": { "$ref": "#/components/schemas/error-response" }
                         }
                     }
                 },
                 "401": {
-                    "description": "Invalid Api Key.",
+                    "description": "Invalid API key.",
                     "content": {
                         "application/json": {
-                            "schema": {
-                                "type": "object",
-                                "properties": {
-
-                                    "code": {
-                                        "type": "number",
-                                        "example": 102
-                                    }
-
-                                }
-                            }
+                            "schema": { "$ref": "#/components/schemas/unauthorized-response" }
                         }
                     }
                 }
             }
         },
         "verify-otp": {
-            "summary": "Verify OTP API.",
-            "description": "Verify OTP for customer signup, login, or forgot password verification.",
-            "tags": [
-                "Auth"
-            ],
-            "consumes": [
-                "application/json"
-            ],
-            "produces": [
-                "application/json"
+            "summary": "Verify OTP",
+            "description": "Verify a 6-digit OTP. For signup, marks OTP as verified so the client can complete `/signUp`. For login, returns access and refresh tokens immediately. Requires device headers.",
+            "tags": ["Auth"],
+            "parameters": [
+                { "$ref": "#/components/parameters/device-id-header" },
+                { "$ref": "#/components/parameters/device-type-header" },
+                { "$ref": "#/components/parameters/device-token-header" }
             ],
             "requestBody": {
+                "required": true,
                 "content": {
-                    "multipart/form-data": {
+                    "application/json": {
                         "schema": {
                             "type": "object",
-                            "required": [
-                                "otpCode",
-                                "otpType",
-                                "verificationSteps"
-                            ],
+                            "required": ["otpCode", "otpType", "verificationSteps"],
                             "properties": {
                                 "otpCode": {
                                     "type": "string",
-                                    "description": "Enter 6 digit OTP code.",
+                                    "pattern": "^[0-9]{6}$",
                                     "example": "123456"
                                 },
                                 "otpType": {
                                     "type": "string",
-                                    "description": "Select OTP type.",
-                                    "enum": [
-                                        "phone",
-                                        "email"
-                                    ],
+                                    "enum": ["phone", "email"],
                                     "example": "phone"
-                                },
-                                "dialCode": {
-                                    "type": "string",
-                                    "description": "Country dial code required when otpType is phone.",
-                                    "example": "+91"
-                                },
-                                "phoneNumber": {
-                                    "type": "string",
-                                    "description": "Phone number required when otpType is phone.",
-                                    "example": "9876543210"
-                                },
-                                "email": {
-                                    "type": "string",
-                                    "description": "Email required when otpType is email.",
-                                    "example": "user@gmail.com"
                                 },
                                 "verificationSteps": {
                                     "type": "string",
-                                    "description": "OTP verification purpose.",
-                                    "enum": [
-                                        "signUp",
-                                        "login",
-                                        "forgotPassword"
-                                    ],
-                                    "example": "signUp"
+                                    "enum": ["signUp", "login", "forgotPassword"],
+                                    "example": "login"
+                                },
+                                "dialCode": {
+                                    "type": "string",
+                                    "description": "Required when otpType is phone.",
+                                    "example": "91"
+                                },
+                                "phoneNumber": {
+                                    "type": "number",
+                                    "description": "Required when otpType is phone.",
+                                    "example": 9876543210
+                                },
+                                "email": {
+                                    "type": "string",
+                                    "format": "email",
+                                    "description": "Required when otpType is email.",
+                                    "example": "user@gmail.com"
                                 }
                             }
                         }
                     }
-                },
-                "required": true
+                }
             },
             "responses": {
                 "200": {
-                    "description": "OTP verified successfully.",
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "type": "object",
-                                "properties": {
-                                    "code": {
-                                        "type": "number",
-                                        "example": 200
-                                    },
-                                    "data": {}
-                                }
-                            }
-                        }
-                    }
-                },
-                "400": {
-                    "description": "Validation errors or invalid OTP details.",
+                    "description": "OTP verified. Returns tokens when verificationSteps is login.",
                     "content": {
                         "application/json": {
                             "schema": {
                                 "oneOf": [
                                     {
-                                        "description": "Required field or validation error.",
                                         "type": "object",
+                                        "description": "Signup verification success.",
                                         "properties": {
-                                            "message": {
-                                                "type": "string",
-                                                "example": "The required field is missing 'otpCode'"
-                                            },
-                                            "data": {
-                                                "type": "array",
-                                                "example": [
-                                                    "The required field is missing 'otpCode'"
-                                                ]
-                                            }
+                                            "code": { "type": "integer", "example": 200 },
+                                            "data": { "type": "object", "example": {} }
                                         }
                                     },
                                     {
-                                        "description": "Mobile number or request information is incorrect.",
                                         "type": "object",
+                                        "description": "Login verification success.",
                                         "properties": {
-                                            "code": {
-                                                "type": "integer",
-                                                "example": 133
-                                            },
-                                            "data": {}
-                                        }
-                                    },
-                                    {
-                                        "description": "Incorrect OTP.",
-                                        "type": "object",
-                                        "properties": {
-                                            "code": {
-                                                "type": "integer",
-                                                "example": 134
-                                            },
-                                            "data": {}
+                                            "code": { "type": "integer", "example": 200 },
+                                            "data": { "$ref": "#/components/schemas/auth-token-response" }
                                         }
                                     }
                                 ]
@@ -312,286 +157,188 @@
                         }
                     }
                 },
-                "401": {
-                    "description": "Invalid Api Key.",
+                "400": {
+                    "description": "Invalid OTP, expired OTP, or max attempts exceeded.",
                     "content": {
                         "application/json": {
-                            "schema": {
-                                "type": "object",
-                                "properties": {
-                                    "code": {
-                                        "type": "number",
-                                        "example": 102
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "get-country-list": {
-            "summary": "Get country list API.",
-            "description": "Returns country list",
-            "tags": [
-                "Auth"
-            ],
-            "consumes": [
-                "application/json"
-            ],
-            "produces": [
-                "application/json"
-            ],
-            "responses": {
-                "200": {
-                    "description": "when country list get successfully.",
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "type": "object",
-                                "properties": {
-                                    "message": {
-                                        "type": "string",
-                                        "example": "Country list fetch successfully"
-                                    },
-                                    "data": {
-                                        "type": "object",
-                                        "example": [
-                                            {
-                                                "id": "lejRej",
-                                                "name": "India",
-                                                "countries_iso": "IN"
-                                            }
-                                        ]
-                                    }
-                                }
-                            }
+                            "schema": { "$ref": "#/components/schemas/error-response" }
                         }
                     }
                 },
                 "401": {
-                    "description": "Invalid Api Key",
+                    "description": "Invalid API key.",
                     "content": {
                         "application/json": {
-                            "schema": {
-                                "type": "object",
-                                "properties": {
-                                    "code": {
-                                        "type": "number",
-                                        "example": "102"
-                                    }
-                                }
-                            }
+                            "schema": { "$ref": "#/components/schemas/unauthorized-response" }
                         }
                     }
                 }
             }
         },
-        "get-states-list": {
-            "summary": "Get state list API.",
-            "description": "Returns state list",
-            "tags": [
-                "Auth"
-            ],
-            "consumes": [
-                "application/json"
-            ],
-            "produces": [
-                "application/json"
-            ],
+        "verify-social": {
+            "summary": "Verify Social Login",
+            "description": "Verify a Google or Apple identity token. For signup, confirms the account is new. For login, returns access and refresh tokens. Requires device headers.",
+            "tags": ["Auth"],
             "parameters": [
-                {
-                    "in": "query",
-                    "name": "countryId",
-                    "required": true,
-                    "description": "Please enter country ID",
-                    "schema": {
-                        "type": "string",
-                        "example": "lejRej"
+                { "$ref": "#/components/parameters/device-id-header" },
+                { "$ref": "#/components/parameters/device-type-header" },
+                { "$ref": "#/components/parameters/device-token-header" }
+            ],
+            "requestBody": {
+                "required": true,
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "type": "object",
+                            "required": ["socialType", "idToken", "verificationSteps"],
+                            "properties": {
+                                "socialType": {
+                                    "type": "string",
+                                    "enum": ["google", "apple"],
+                                    "example": "google"
+                                },
+                                "idToken": {
+                                    "type": "string",
+                                    "description": "Identity token from Google or Apple SDK.",
+                                    "example": "eyJhbGciOiJSUzI1NiIs..."
+                                },
+                                "verificationSteps": {
+                                    "type": "string",
+                                    "enum": ["signUp", "login"],
+                                    "example": "signUp"
+                                }
+                            }
+                        }
                     }
                 }
-            ],
+            },
             "responses": {
                 "200": {
-                    "description": "when state list get successfully.",
+                    "description": "Social verification success.",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "oneOf": [
+                                    {
+                                        "type": "object",
+                                        "description": "Signup social verification.",
+                                        "properties": {
+                                            "code": { "type": "integer", "example": 200 },
+                                            "data": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "socialId": { "type": "string", "example": "1029384756" },
+                                                    "socialType": { "type": "string", "example": "google" },
+                                                    "email": { "type": "string", "nullable": true, "example": "user@gmail.com" },
+                                                    "profileComplete": { "type": "boolean", "example": false }
+                                                }
+                                            }
+                                        }
+                                    },
+                                    {
+                                        "type": "object",
+                                        "description": "Login social verification.",
+                                        "properties": {
+                                            "code": { "type": "integer", "example": 200 },
+                                            "data": { "$ref": "#/components/schemas/auth-token-response" }
+                                        }
+                                    }
+                                ]
+                            }
+                        }
+                    }
+                },
+                "400": {
+                    "description": "Invalid token, account not found, or account already exists.",
+                    "content": {
+                        "application/json": {
+                            "schema": { "$ref": "#/components/schemas/error-response" }
+                        }
+                    }
+                },
+                "401": {
+                    "description": "Invalid API key.",
+                    "content": {
+                        "application/json": {
+                            "schema": { "$ref": "#/components/schemas/unauthorized-response" }
+                        }
+                    }
+                }
+            }
+        },
+        "refresh-token": {
+            "summary": "Refresh Access Token",
+            "description": "Issue a new access and refresh token pair using a valid refresh token. Requires device-id header matching the original session.",
+            "tags": ["Auth"],
+            "parameters": [
+                { "$ref": "#/components/parameters/device-id-header" },
+                { "$ref": "#/components/parameters/device-type-header" },
+                { "$ref": "#/components/parameters/device-token-header" }
+            ],
+            "requestBody": {
+                "required": true,
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "type": "object",
+                            "required": ["refreshToken"],
+                            "properties": {
+                                "refreshToken": {
+                                    "type": "string",
+                                    "description": "May also be sent via refresh-token header.",
+                                    "example": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "responses": {
+                "200": {
+                    "description": "Tokens refreshed successfully.",
                     "content": {
                         "application/json": {
                             "schema": {
                                 "type": "object",
                                 "properties": {
-                                    "message": {
-                                        "type": "string",
-                                        "example": "State list fetch successfully"
-                                    },
-                                    "data": {
-                                        "type": "object",
-                                        "example": [
-                                             {
-                                                "id": "lejRej",
-                                                "name": "Andaman and Nicobar Islands"
-                                            },
-                                            {
-                                                "id": "mbk5ez",
-                                                "name": "Andhra Pradesh"
-                                            },
-                                            {
-                                                "id": "nel5aK",
-                                                "name": "Arunachal Pradesh"
-                                            },
-                                            {
-                                                "id": "vbmOeY",
-                                                "name": "Assam"
-                                            }
-                                        ]
-                                    }
+                                    "code": { "type": "integer", "example": 200 },
+                                    "data": { "$ref": "#/components/schemas/auth-token-response" }
                                 }
                             }
                         }
                     }
                 },
                 "400": {
-                    "description": "Invalid country ID.",
+                    "description": "Missing or invalid refresh token.",
                     "content": {
                         "application/json": {
-                            "schema": {
-                                "type": "object",
-                                "properties": {
-                                    "code": {
-                                        "type": "integer",
-                                        "example": 139
-                                    },
-                                    "data": {}
-                                }
-                            }
+                            "schema": { "$ref": "#/components/schemas/error-response" }
                         }
                     }
                 },
                 "401": {
-                    "description": "Invalid Api Key",
+                    "description": "Invalid API key.",
                     "content": {
                         "application/json": {
-                            "schema": {
-                                "type": "object",
-                                "properties": {
-                                    "code": {
-                                        "type": "number",
-                                        "example": "102"
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "get-districts-list": {
-            "summary": "Get district list API.",
-            "description": "Returns district list",
-            "tags": [
-                "Auth"
-            ],
-            "consumes": [
-                "application/json"
-            ],
-            "produces": [
-                "application/json"
-            ],
-            "parameters": [
-                {
-                    "in": "query",
-                    "name": "stateId",
-                    "required": true,
-                    "description": "Please enter state ID",
-                    "schema": {
-                        "type": "string",
-                        "example": "lejRej"
-                    }
-                }
-            ],
-            "responses": {
-                "200": {
-                    "description": "when district list get successfully.",
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "type": "object",
-                                "properties": {
-                                    "message": {
-                                        "type": "string",
-                                        "example": "District list fetch successfully"
-                                    },
-                                    "data": {
-                                        "type": "object",
-                                        "example": [
-                                            {
-                                                "id": "penODa",
-                                                "name": "Agar Malwa"
-                                            },
-                                            {
-                                                "id": "xboyNe",
-                                                "name": "Alirajpur"
-                                            },
-                                            {
-                                                "id": "mep2rb",
-                                                "name": "Anuppur"
-                                            }
-                                        ]
-                                    }
-                                }
-                            }
-                        }
-                    }
-                },
-                "400": {
-                    "description": "Invalid state ID.",
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "type": "object",
-                                "properties": {
-                                    "code": {
-                                        "type": "integer",
-                                        "example": 140
-                                    },
-                                    "data": {}
-                                }
-                            }
-                        }
-                    }
-                },
-                "401": {
-                    "description": "Invalid Api Key",
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "type": "object",
-                                "properties": {
-                                    "code": {
-                                        "type": "number",
-                                        "example": "102"
-                                    }
-                                }
-                            }
+                            "schema": { "$ref": "#/components/schemas/unauthorized-response" }
                         }
                     }
                 }
             }
         },
         "sign-up": {
-            "summary": "Sign Up API.",
-            "description": "Register a new user after OTP verification via phone or email.",
-            "tags": [
-                "Auth"
-            ],
-            "consumes": [
-                "application/json"
-            ],
-            "produces": [
-                "application/json"
+            "summary": "Complete Sign Up",
+            "description": "Create a user profile after OTP or social verification and return access and refresh tokens. Requires device headers.",
+            "tags": ["Auth"],
+            "parameters": [
+                { "$ref": "#/components/parameters/device-id-header" },
+                { "$ref": "#/components/parameters/device-type-header" },
+                { "$ref": "#/components/parameters/device-token-header" }
             ],
             "requestBody": {
+                "required": true,
                 "content": {
-                    "multipart/form-data": {
+                    "application/json": {
                         "schema": {
                             "type": "object",
                             "required": [
@@ -603,72 +350,60 @@
                                 "organizationName",
                                 "countryId",
                                 "stateId",
-                                "districtId",
-                                "otpType"
+                                "districtId"
                             ],
                             "properties": {
+                                "signupMethod": {
+                                    "type": "string",
+                                    "enum": ["otp", "social"],
+                                    "description": "Use social when signing up via Google/Apple.",
+                                    "example": "otp"
+                                },
                                 "otpType": {
                                     "type": "string",
                                     "enum": ["phone", "email"],
+                                    "description": "Required when signupMethod is otp or omitted.",
                                     "example": "phone"
                                 },
-                                "title": {
+                                "socialType": {
                                     "type": "string",
-                                    "example": "Mr"
+                                    "enum": ["google", "apple"],
+                                    "description": "Required when signupMethod is social.",
+                                    "example": "google"
                                 },
-                                "firstName": {
+                                "idToken": {
                                     "type": "string",
-                                    "example": "Adam"
+                                    "description": "Required when signupMethod is social.",
+                                    "example": "eyJhbGciOiJSUzI1NiIs..."
                                 },
-                                "middleName": {
-                                    "type": "string",
-                                    "example": "Kumar"
-                                },
-                                "lastName": {
-                                    "type": "string",
-                                    "example": "Smith"
-                                },
-                                "dialCode": {
-                                    "type": "string",
-                                    "example": "91"
-                                },
-                                "phoneNumber": {
-                                    "type": "number",
-                                    "example": 7778550000
-                                },
-                                "email": {
-                                    "type": "string",
-                                    "example": "adam1234@gmail.com"
-                                },
-                                "organizationName": {
-                                    "type": "string",
-                                    "example": "Sunrise Multiplicity clinic"
-                                },
+                                "title": { "type": "string", "example": "Mr" },
+                                "firstName": { "type": "string", "example": "Adam" },
+                                "middleName": { "type": "string", "example": "Kumar" },
+                                "lastName": { "type": "string", "example": "Smith" },
+                                "dialCode": { "type": "string", "example": "91" },
+                                "phoneNumber": { "type": "number", "example": 9876543210 },
+                                "email": { "type": "string", "format": "email", "example": "adam@gmail.com" },
+                                "organizationName": { "type": "string", "example": "Sunrise Clinic" },
                                 "countryId": {
-                                    "type": "integer",
-                                    "example": 1
+                                    "type": "string",
+                                    "description": "Encrypted country id from getCountryList.",
+                                    "example": "lejRej"
                                 },
                                 "stateId": {
-                                    "type": "integer",
-                                    "example": 1
+                                    "type": "string",
+                                    "description": "Encrypted state id from getStateList.",
+                                    "example": "mbk5ez"
                                 },
                                 "districtId": {
-                                    "type": "integer",
-                                    "example": 1
-                                },
-                                "joinWithRefferalCode": {
                                     "type": "string",
-                                    "example": "AB-1234"
+                                    "description": "Encrypted district id from getDistrictList.",
+                                    "example": "penODa"
                                 },
-                                "language": {
-                                    "type": "string",
-                                    "example": "en"
-                                }
+                                "joinWithRefferalCode": { "type": "string", "example": "AB-1234" }
                             }
                         }
                     }
-                },
-                "required": true
+                }
             },
             "responses": {
                 "200": {
@@ -678,182 +413,53 @@
                             "schema": {
                                 "type": "object",
                                 "properties": {
-                                    "code": {
-                                        "type": "number",
-                                        "example": 200
-                                    },
-                                    "data": {
-                                        "type": "object",
-                                        "example": {
-                                            "fullname": "Adam Kumar Smith",
-                                            "email": "adam1234@gmail.com",
-                                            "title": "Mr",
-                                            "signup_type": "normal",
-                                            "dial_code": "+91",
-                                            "phone_number": "7778550000",
-                                            "organization_name": "Sunrise Multiplicity clinic",
-                                            "self_refferal_code": "AB-1234",
-                                            "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-                                            "token_expire_time": {
-                                                "tokenExpireDateTime": "2026-07-11T05:50:00.000Z",
-                                                "tokenExpireMinutes": 4320
-                                            }
-                                        }
-                                    }
+                                    "code": { "type": "integer", "example": 200 },
+                                    "data": { "$ref": "#/components/schemas/auth-token-response" }
                                 }
                             }
                         }
                     }
                 },
                 "400": {
-                    "description": "Validation errors or invalid OTP details.",
+                    "description": "Validation error, OTP not verified, invalid location, or referral code.",
                     "content": {
                         "application/json": {
-                            "schema": {
-                                "oneOf": [
-                                    {
-                                        "description": "Invalid OTP type.",
-                                        "type": "object",
-                                        "properties": {
-                                            "code": {
-                                                "type": "integer",
-                                                "example": 129
-                                            },
-                                            "data": {}
-                                        }
-                                    },
-                                    {
-                                        "description": "OTP not verified.",
-                                        "type": "object",
-                                        "properties": {
-                                            "code": {
-                                                "type": "integer",
-                                                "example": 135
-                                            },
-                                            "data": {}
-                                        }
-                                    },
-                                    {
-                                        "description": "OTP is expired.",
-                                        "type": "object",
-                                        "properties": {
-                                            "code": {
-                                                "type": "integer",
-                                                "example": 136
-                                            },
-                                            "data": {}
-                                        }
-                                    },
-                                    {
-                                        "description": "User already exists",
-                                        "type": "object",
-                                        "properties": {
-                                            "code": {
-                                                "type": "integer",
-                                                "example": 131
-                                            },
-                                            "data": {}
-                                        }
-                                    },
-                                    {
-                                        "description": "Invalid location",
-                                        "type": "object",
-                                        "properties": {
-                                            "code": {
-                                                "type": "integer",
-                                                "example": 138
-                                            },
-                                            "data": {}
-                                        }
-                                    },
-                                    {
-                                        "description": "Invalid refferal code",
-                                        "type": "object",
-                                        "properties": {
-                                            "code": {
-                                                "type": "integer",
-                                                "example": 137
-                                            },
-                                            "data": {}
-                                        }
-                                    }
-                                ]
-                            }
+                            "schema": { "$ref": "#/components/schemas/error-response" }
+                        }
+                    }
+                },
+                "401": {
+                    "description": "Invalid API key.",
+                    "content": {
+                        "application/json": {
+                            "schema": { "$ref": "#/components/schemas/unauthorized-response" }
                         }
                     }
                 }
             }
         },
-
-
-
-        "customer-login": {
-            "summary": "Customer Login API.",
-            "description": "Authenticates a user and returns an access token",
-            "tags": [
-                "Auth"
-            ],
-            "consumes": [
-                "application/json"
-            ],
-            "produces": [
-                "application/json"
-            ],
-            "requestBody": {
-                "content": {
-                    "multipart/form-data": {
-                        "schema": {
-                            "type": "object",
-                            "required": [
-                                "email",
-                                "password"
-                            ],
-                            "properties": {
-                                "email": {
-                                    "type": "string",
-                                    "description": "Enter unique email of user.",
-                                    "example": "uniqueuser@gmail.com"
-                                },
-                                "password": {
-                                    "type": "string",
-                                    "description": "Enter password that contain at least one uppercase, lowercase, number, and a special character.",
-                                    "example": "Anything#12"
-                                }
-                            }
-                        }
-                    }
-                },
-                "required": true
-            },
+        "get-country-list": {
+            "summary": "Get Country List",
+            "description": "Returns all countries with encrypted ids for use in signup.",
+            "tags": ["Auth"],
             "responses": {
                 "200": {
-                    "description": "When user login successfully.",
+                    "description": "Country list fetched successfully.",
                     "content": {
                         "application/json": {
                             "schema": {
                                 "type": "object",
                                 "properties": {
-                                    "code": {
-                                        "type": "number",
-                                        "example": "200"
-                                    },
+                                    "code": { "type": "integer", "example": 200 },
                                     "data": {
-                                        "type": "object",
-                                        "example": {
-                                            "fullname": "user customer",
-                                            "email": "user.customer@gmail.com",
-                                            "signup_type": 1,
-                                            "profile_img_filename": "https://passhubstorage.blob.core.windows.net/customer-profile-picture/31atc13ixlvwfs3bi.webp?sv=2023-11-03&st=2024-05-07T13%3A38%3A42Z&se=9999-12-31T00%3A00%3A00Z&sr=b&sp=rd&sig=NTzuEDUIl3ENpSCITHrqQYZrS8EQvcbg5PXoiprAXNk%3D",
-                                            "address": "123 Main Street, Indore, Madhya Pradesh, India",
-                                            "latitude": 22.7196,
-                                            "longitude": 75.8577,
-                                            "ticket_hold_minutes": "5",
-                                            "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoibmVsNWFLIiwidXNlcl90eXBlIjoxLCJkZXZpY2VfaWQiOiIxMjM0NSIsImlhdCI6MTcxNTc4MDU1NCwiZXhwIjoxNzE2MDM5NzU0fQ.69BgcxCkBYQ_3_NFyhCBuqX1hgCHjm_hAGsrGKbOg3E",
-                                            "token_expire_time": {
-                                                "tokenExpireDateTime": "2024-05-18T13:42:34.000Z",
-                                                "tokenExpireMinutes": 4320
-                                            },
-                                            "refresh_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoibmVsNWFLIiwiZGV2aWNlX2lkIjoiMTIzNDUiLCJpc19yZWZyZXNoX3Rva2VuIjp0cnVlLCJpYXQiOjE3MTU3ODA1NTQsImV4cCI6MTcxODM3MjU1NH0.Lkge_7zaKhTB-vSqBpO2Rlg7EFts-bzchvwEt9_o7wI"
+                                        "type": "array",
+                                        "items": {
+                                            "type": "object",
+                                            "properties": {
+                                                "id": { "type": "string", "example": "lejRej" },
+                                                "name": { "type": "string", "example": "India" },
+                                                "countries_iso": { "type": "string", "example": "IN" }
+                                            }
                                         }
                                     }
                                 }
@@ -862,670 +468,45 @@
                     }
                 },
                 "401": {
-                    "description": "Invalid Api Key",
+                    "description": "Invalid API key.",
                     "content": {
                         "application/json": {
-                            "schema": {
-                                "type": "object",
-                                "properties": {
-                                    "code": {
-                                        "type": "number",
-                                        "example": "102"
-                                    }
-                                }
-                            }
-                        }
-                    }
-                },
-                "400": {
-                    "description": "Validation errors.",
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "oneOf": [
-                                    {
-                                        "description": "Validation errors.",
-                                        "type": "object",
-                                        "properties": {
-                                            "message": {
-                                                "type": "string",
-                                                "example": "Invalid email format."
-                                            },
-                                            "data": {
-                                                "type": "object",
-                                                "example": {
-                                                    "fields": {
-                                                        "email": [
-                                                            "Invalid email format."
-                                                        ],
-                                                        "user_type": [
-                                                            "Please select valide user type."
-                                                        ]
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    },
-                                    {
-                                        "description": "When entered email & password not match.",
-                                        "type": "object",
-                                        "properties": {
-                                            "message": {
-                                                "type": "string",
-                                                "example": "Invalid login credentials."
-                                            },
-                                            "data": {}
-                                        }
-                                    },
-                                    {
-                                        "description": "When user account inactive",
-                                        "type": "object",
-                                        "properties": {
-                                            "message": {
-                                                "type": "string",
-                                                "example": "Your account is currently inactive."
-                                            },
-                                            "data": {}
-                                        }
-                                    },
-                                    {
-                                        "description": "When user account deleted",
-                                        "type": "object",
-                                        "properties": {
-                                            "message": {
-                                                "type": "string",
-                                                "example": "Your account has been deleted."
-                                            },
-                                            "data": {}
-                                        }
-                                    }
-                                ]
-                            }
+                            "schema": { "$ref": "#/components/schemas/unauthorized-response" }
                         }
                     }
                 }
             }
         },
-       
-        "customer-signup": {
-            "summary": "Costomer Signup API.",
-            "description": "Register a user and returns an access token",
-            "tags": [
-                "Auth"
-            ],
-            "consumes": [
-                "application/json"
-            ],
-            "produces": [
-                "application/json"
-            ],
-            "requestBody": {
-                "content": {
-                    "multipart/form-data": {
-                        "schema": {
-                            "type": "object",
-                            "required": [
-                                "first_name",
-                                "last_name",
-                                "email",
-                                "password"
-                            ],
-                            "properties": {
-                                "user_image": {
-                                    "type": "string",
-                                    "format": "binary"
-                                },
-                                "first_name": {
-                                    "type": "string",
-                                    "description": "Enter first name of user.",
-                                    "example": "stiven"
-                                },
-                                "last_name": {
-                                    "type": "string",
-                                    "description": "Enter last name of user.",
-                                    "example": "smith"
-                                },
-                                "email": {
-                                    "type": "string",
-                                    "description": "Enter unique email of user.",
-                                    "example": "uniqueuser@gmail.com"
-                                },
-                                "password": {
-                                    "type": "string",
-                                    "description": "Enter password that contain at least one uppercase, lowercase, number, and a special character.",
-                                    "example": "Anything#12"
-                                }
-                            }
-                        }
-                    },
-                    "application/x-www-form-urlencoded": {
-                        "schema": {
-                            "type": "object",
-                            "required": [
-                                "social_type",
-                                "social_key",
-                                "first_name"
-                            ],
-                            "properties": {
-                                "social_type": {
-                                    "type": "integer",
-                                    "description": "Social type (1:google, 2:facebook, 3:apple)",
-                                    "enum": [
-                                        1,
-                                        2,
-                                        3
-                                    ]
-                                },
-                                "id_token": {
-                                    "type": "string",
-                                    "description": "Required for google singup",
-                                    "example": ""
-                                },
-                                "social_key": {
-                                    "type": "string",
-                                    "description": "social key of user",
-                                    "example": ""
-                                },
-                                "social_email": {
-                                    "type": "string",
-                                    "description": "user email which is link with social account",
-                                    "example": ""
-                                },
-                                "first_name": {
-                                    "type": "string",
-                                    "description": "Enter first name",
-                                    "example": ""
-                                },
-                                "last_name": {
-                                    "type": "string",
-                                    "description": "Enter last name",
-                                    "example": ""
-                                }
-                            }
-                        }
-                    }
-                },
-                "required": true
-            },
-            "responses": {
-                "200": {
-                    "description": "When user signup successfully.",
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "type": "object",
-                                "properties": {
-                                    "code": {
-                                        "type": "number",
-                                        "example": "200"
-                                    },
-                                    "data": {
-                                        "type": "object",
-                                        "example": {
-                                            "fullname": "Satyam Cus Gour",
-                                            "email": "mindiii.satyam@gmail.com",
-                                            "signup_type": 1,
-                                            "profile_img_filename": "https://passhubstorage.blob.core.windows.net/customer-profile-picture/31atc13ixlvwfs3bi.webp?sv=2023-11-03&st=2024-05-07T13%3A38%3A42Z&se=9999-12-31T00%3A00%3A00Z&sr=b&sp=rd&sig=NTzuEDUIl3ENpSCITHrqQYZrS8EQvcbg5PXoiprAXNk%3D",
-                                            "address": "123 Main Street, Indore, Madhya Pradesh, India",
-                                            "latitude": 22.7196,
-                                            "longitude": 75.8577,
-                                            "ticket_hold_minutes": "5",
-                                            "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoibmVsNWFLIiwidXNlcl90eXBlIjoxLCJkZXZpY2VfaWQiOiIxMjM0NSIsImlhdCI6MTcxNTc4MDU1NCwiZXhwIjoxNzE2MDM5NzU0fQ.69BgcxCkBYQ_3_NFyhCBuqX1hgCHjm_hAGsrGKbOg3E",
-                                            "token_expire_time": {
-                                                "tokenExpireDateTime": "2024-05-18T13:42:34.000Z",
-                                                "tokenExpireMinutes": 4320
-                                            },
-                                            "refresh_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoibmVsNWFLIiwiZGV2aWNlX2lkIjoiMTIzNDUiLCJpc19yZWZyZXNoX3Rva2VuIjp0cnVlLCJpYXQiOjE3MTU3ODA1NTQsImV4cCI6MTcxODM3MjU1NH0.Lkge_7zaKhTB-vSqBpO2Rlg7EFts-bzchvwEt9_o7wI"
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                },
-                "401": {
-                    "description": "Invalid Api Key",
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "type": "object",
-                                "properties": {
-                                    "code": {
-                                        "type": "number",
-                                        "example": "102"
-                                    }
-                                }
-                            }
-                        }
-                    }
-                },
-                "400": {
-                    "description": "Validation errors.",
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object",
-                                        "properties": {
-                                            "message": {
-                                                "type": "string",
-                                                "example": "Invalid email format."
-                                            },
-                                            "data": {
-                                                "type": "object",
-                                                "example": {
-                                                    "fields": {
-                                                        "email": [
-                                                            "Invalid email format."
-                                                        ],
-                                                        "password": [
-                                                            "Password must contain at least one uppercase letter, one lowercase letter, one special character, and one digit"
-                                                        ],
-                                                        "user_type": [
-                                                            "Please select valide user type."
-                                                        ]
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                ]
-                            }
-                        }
-                    }
-                },
-                "312": {
-                    "description": "When email alredy used",
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "type": "object",
-                                "properties": {
-                                    "message": {
-                                        "type": "string",
-                                        "example": "Email already in use, please use other emails"
-                                    },
-                                    "data": {
-                                        "type": "object",
-                                        "example": {}
-                                    }
-                                }
-                            }
-                        }
-                    }
-                },
-                "315": {
-                    "description": "When user account inactive. (social login)",
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "type": "object",
-                                "properties": {
-                                    "message": {
-                                        "type": "string",
-                                        "example": "Your account is currently inactive."
-                                    },
-                                    "data": {
-                                        "type": "object",
-                                        "example": {}
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-       
-        "customer-forgot-password": {
-            "summary": "Customer Forgot password API",
-            "description": "This API is used when customer user forget password",
-            "tags": [
-                "Auth"
-            ],
-            "consumes": [
-                "application/json"
-            ],
-            "produces": [
-                "application/json"
-            ],
-            "requestBody": {
-                "content": {
-                    "multipart/form-data": {
-                        "schema": {
-                            "type": "object",
-                            "required": [
-                                "email"
-                            ],
-                            "properties": {
-                                "email": {
-                                    "type": "string",
-                                    "maxLength": 100,
-                                    "format": "email",
-                                    "errorMessage": {
-                                        "type": "The email field must be a string",
-                                        "maxLength": "Email may have maximum 100 characters.",
-                                        "format": "Invalid email format."
-                                    },
-                                    "example": "mindiii.satyam@gmail.com"
-                                }
-                            }
-                        }
-                    }
-                },
-                "required": true
-            },
-            "responses": {
-                "200": {
-                    "description": "Success response.",
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "type": "object",
-                                "properties": {
-                                    "message": {
-                                        "type": "string",
-                                        "example": "Verification code sent, Please check your email"
-                                    },
-                                    "data": {
-                                        "type": "object",
-                                        "example": {
-                                            "tokenData": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6InJhai5taW5kaWlpQGdtYWlsLmNvbSIsImlhdCI6MTY4NjA1MDkwMCwiZXhwIjoxNjg2MDUxNTAwfQ.USDYR6F9Aw3TaGmKmtAgvDc8Er2kNZke773NN6Jrze4"
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                },
-                "401": {
-                    "description": "Invalid Api Key",
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "type": "object",
-                                "properties": {
-                                    "code": {
-                                        "type": "number",
-                                        "example": "102"
-                                    }
-                                }
-                            }
-                        }
-                    }
-                },
-                "400": {
-                    "description": "Validation errors.",
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object",
-                                        "properties": {
-                                            "message": {
-                                                "type": "string",
-                                                "example": "must have required property 'email'"
-                                            },
-                                            "data": {}
-                                        }
-                                    },
-                                    {
-                                        "type": "object",
-                                        "description": "when entered email not exist.",
-                                        "properties": {
-                                            "message": {
-                                                "type": "string",
-                                                "example": "Account not found, please enter the correct email."
-                                            },
-                                            "data": {}
-                                        }
-                                    }
-                                ]
-                            }
-                        }
-                    }
-                },
-                "417": {
-                    "description": "When token expired.",
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "type": "object",
-                                "properties": {
-                                    "message": {
-                                        "type": "string",
-                                        "example": "Verification token has expired"
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        
-        "customer-reset-password": {
-            "summary": "Customer Reset New Password",
-            "description": "This API is used when customer verify verification-code for set new password",
-            "tags": [
-                "Auth"
-            ],
-            "consumes": [
-                "application/json"
-            ],
-            "produces": [
-                "application/json"
-            ],
-            "requestBody": {
-                "content": {
-                    "multipart/form-data": {
-                        "schema": {
-                            "type": "object",
-                            "required": [
-                                "code",
-                                "new_password",
-                                "token"
-                            ],
-                            "properties": {
-                                "code": {
-                                    "type": "string",
-                                    "pattern": "^[0-9]{4}$",
-                                    "errorMessage": {
-                                        "type": "Code should be number type",
-                                        "pattern": "Code must contain 4 digits"
-                                    },
-                                    "example": "1234"
-                                },
-                                "new_password": {
-                                    "type": "string",
-                                    "minLength": 4,
-                                    "maxLength": 15,
-                                    "pattern": "(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[#$%^&*@!])",
-                                    "errorMessage": {
-                                        "type": "The password field must be a string",
-                                        "minLength": "Password should have minimum 4 characters",
-                                        "maxLength": "Password may have maximum 15 characters",
-                                        "pattern": "Password must contain at least one uppercase, lowercase, number, and a special character"
-                                    },
-                                    "example": "Mindiii@123"
-                                },
-                                "token": {
-                                    "type": "string",
-                                    "minLength": 1,
-                                    "errorMessage": {
-                                        "type": "Token field type should be string",
-                                        "minLength": "Token should contain minimum 1 characters"
-                                    },
-                                    "example": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6InJhai5taW5kaWlpQGdtYWlsLmNvbSIsImlhdCI6MTY4NjA1MDkwMCwiZXhwIjoxNjg2MDUxNTAwfQ.USDYR6F9Aw3TaGmKmtAgvDc8Er2kNZke773NN6Jrze4"
-                                }
-                            }
-                        }
-                    }
-                },
-                "required": true
-            },
-            "responses": {
-                "200": {
-                    "description": "Success response.",
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "type": "object",
-                                "properties": {
-                                    "message": {
-                                        "type": "string",
-                                        "example": "Your password updated successfully."
-                                    }
-                                }
-                            }
-                        }
-                    }
-                },
-                "401": {
-                    "description": "Invalid Api Key",
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "type": "object",
-                                "properties": {
-                                    "code": {
-                                        "type": "number",
-                                        "example": "102"
-                                    }
-                                }
-                            }
-                        }
-                    }
-                },
-                "400": {
-                    "description": "Validation errors.",
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object",
-                                        "properties": {
-                                            "message": {
-                                                "type": "string",
-                                                "example": "must have required property token"
-                                            },
-                                            "data": {}
-                                        }
-                                    },
-                                    {
-                                        "type": "object",
-                                        "properties": {
-                                            "message": {
-                                                "type": "string",
-                                                "example": "code must contain 4 digits."
-                                            }
-                                        }
-                                    },
-                                    {
-                                        "type": "object",
-                                        "properties": {
-                                            "message": {
-                                                "type": "string",
-                                                "example": "Password must contain at least one uppercase, lowercase, number, and a special character."
-                                            }
-                                        }
-                                    },
-                                    {
-                                        "type": "object",
-                                        "properties": {
-                                            "message": {
-                                                "type": "string",
-                                                "example": "Token should contain minimum 1 characters."
-                                            }
-                                        }
-                                    }
-                                ]
-                            }
-                        }
-                    }
-                },
-                "417": {
-                    "description": "Token has expired.",
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "type": "object",
-                                "properties": {
-                                    "messae": {
-                                        "type": "string",
-                                        "example": "Token has been expired."
-                                    },
-                                    "data": {
-                                        "type": "object",
-                                        "example": {}
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "get-customer-profile-image": {
-            "summary": "Get customer profile image.",
-            "description": "Returns customer profile picture url",
-            "tags": [
-                "Auth"
-            ],
-            "consumes": [
-                "application/json"
-            ],
-            "produces": [
-                "application/json"
-            ],
+        "get-states-list": {
+            "summary": "Get State List",
+            "description": "Returns states for a given encrypted country id.",
+            "tags": ["Auth"],
             "parameters": [
                 {
-                    "in": "path",
-                    "name": "email",
+                    "in": "query",
+                    "name": "countryId",
                     "required": true,
-                    "description": "Please enter email",
-                    "schema": {
-                        "type": "string",
-                        "example": "customeruser@gmail.com"
-                    }
+                    "schema": { "type": "string", "example": "lejRej" }
                 }
             ],
             "responses": {
                 "200": {
-                    "description": "when customer's profile picture get successfully.",
+                    "description": "State list fetched successfully.",
                     "content": {
                         "application/json": {
                             "schema": {
                                 "type": "object",
                                 "properties": {
-                                    "message": {
-                                        "type": "string",
-                                        "example": "Image fetch successfully"
-                                    },
+                                    "code": { "type": "integer", "example": 200 },
                                     "data": {
-                                        "type": "object",
-                                        "example": {
-                                            "profile_image": "http://localhost:4200/uploads/customer/profile_picture/31atccpnlkiaamhq.png"
+                                        "type": "array",
+                                        "items": {
+                                            "type": "object",
+                                            "properties": {
+                                                "id": { "type": "string", "example": "mbk5ez" },
+                                                "name": { "type": "string", "example": "Maharashtra" }
+                                            }
                                         }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                },
-                "401": {
-                    "description": "Invalid Api Key",
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "type": "object",
-                                "properties": {
-                                    "code": {
-                                        "type": "number",
-                                        "example": "102"
                                     }
                                 }
                             }
@@ -1533,30 +514,140 @@
                     }
                 },
                 "400": {
-                    "description": "Validation errors.",
+                    "description": "Invalid country id.",
                     "content": {
                         "application/json": {
-                            "schema": {
-                                "oneOf": [
-                                    {
-                                        "description": "if email and user combination type not exist",
-                                        "type": "object",
-                                        "properties": {
-                                            "message": {
-                                                "type": "string",
-                                                "example": "Account not found, please enter the correct email."
-                                            },
-                                            "data": {
-                                                "type": "object",
-                                                "example": {}
-                                            }
-                                        }
-                                    }
-                                ]
-                            }
+                            "schema": { "$ref": "#/components/schemas/error-response" }
+                        }
+                    }
+                },
+                "401": {
+                    "description": "Invalid API key.",
+                    "content": {
+                        "application/json": {
+                            "schema": { "$ref": "#/components/schemas/unauthorized-response" }
                         }
                     }
                 }
+            }
+        },
+        "get-districts-list": {
+            "summary": "Get District List",
+            "description": "Returns districts for a given encrypted state id.",
+            "tags": ["Auth"],
+            "parameters": [
+                {
+                    "in": "query",
+                    "name": "stateId",
+                    "required": true,
+                    "schema": { "type": "string", "example": "mbk5ez" }
+                }
+            ],
+            "responses": {
+                "200": {
+                    "description": "District list fetched successfully.",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "code": { "type": "integer", "example": 200 },
+                                    "data": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "object",
+                                            "properties": {
+                                                "id": { "type": "string", "example": "penODa" },
+                                                "name": { "type": "string", "example": "Pune" }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "400": {
+                    "description": "Invalid state id.",
+                    "content": {
+                        "application/json": {
+                            "schema": { "$ref": "#/components/schemas/error-response" }
+                        }
+                    }
+                },
+                "401": {
+                    "description": "Invalid API key.",
+                    "content": {
+                        "application/json": {
+                            "schema": { "$ref": "#/components/schemas/unauthorized-response" }
+                        }
+                    }
+                }
+            }
+        },
+        "schemas": {
+            "auth-token-response": {
+                "type": "object",
+                "properties": {
+                    "fullname": { "type": "string", "example": "Adam Kumar Smith" },
+                    "email": { "type": "string", "example": "adam@gmail.com" },
+                    "title": { "type": "string", "example": "Mr" },
+                    "signup_type": { "type": "string", "enum": ["normal", "social"], "example": "normal" },
+                    "dial_code": { "type": "string", "example": "+91" },
+                    "phone_number": { "type": "string", "example": "9876543210" },
+                    "organization_name": { "type": "string", "example": "Sunrise Clinic" },
+                    "self_refferal_code": { "type": "string", "example": "AB-1234" },
+                    "token": { "type": "string", "description": "Access token (expires in 10 minutes)." },
+                    "token_expire_time": {
+                        "type": "object",
+                        "properties": {
+                            "tokenExpireDateTime": { "type": "string", "format": "date-time" },
+                            "tokenExpireMinutes": { "type": "integer", "example": 10 }
+                        }
+                    },
+                    "refresh_token": { "type": "string", "description": "Refresh token (expires in 30 days)." },
+                    "refresh_token_expire_time": {
+                        "type": "object",
+                        "properties": {
+                            "tokenExpireDateTime": { "type": "string", "format": "date-time" },
+                            "tokenExpireMinutes": { "type": "integer", "example": 43200 }
+                        }
+                    }
+                }
+            },
+            "error-response": {
+                "type": "object",
+                "properties": {
+                    "code": { "type": "integer", "example": 131 },
+                    "data": { "type": "object", "example": {} }
+                }
+            },
+            "unauthorized-response": {
+                "type": "object",
+                "properties": {
+                    "code": { "type": "integer", "example": 102 },
+                    "data": { "type": "object", "example": {} }
+                }
+            }
+        },
+        "parameters": {
+            "device-id-header": {
+                "in": "header",
+                "name": "device-id",
+                "required": true,
+                "schema": { "type": "string", "example": "device-uuid-123" }
+            },
+            "device-type-header": {
+                "in": "header",
+                "name": "device-type",
+                "required": true,
+                "schema": { "type": "string", "enum": ["web", "android", "ios"], "example": "android" }
+            },
+            "device-token-header": {
+                "in": "header",
+                "name": "device-token",
+                "required": true,
+                "schema": { "type": "string", "example": "fcm-or-apns-token" }
             }
         }
     }

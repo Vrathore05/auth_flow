@@ -11,13 +11,13 @@ class JwtAuthSecurity {
      */
     async generateJwtToken(user, isRefreshToken = false) {
         try {
-            /* Get JWT expiration time from the environment variable */
             const expiresIn = isRefreshToken
                 ? process.env.JWT_REFRESH_TOKEN_EXPIRE_TIME
                 : process.env.JWT_EXPIRE_TIME;
-                
-           /* Get JWT secret key from the environment variable */
-            const secretKey = process.env.JWT_SECRET_KEY;
+
+            const secretKey = isRefreshToken
+                ? (process.env.JWT_REFRESH_SECRET_KEY || process.env.JWT_SECRET_KEY)
+                : process.env.JWT_SECRET_KEY;
 
             if (!secretKey) {
                 return {
@@ -26,10 +26,15 @@ class JwtAuthSecurity {
                 };
             }
 
-            /* Clone user data */
+            if (!expiresIn) {
+                return {
+                    status: false,
+                    error: new Error('JWT expire time not set in environment')
+                };
+            }
+
             const userKeys = JSON.parse(JSON.stringify(user));
 
-            /* Generate JWT token */
             const token = jwt.sign(userKeys, secretKey, {
                 expiresIn,
             });
@@ -42,7 +47,24 @@ class JwtAuthSecurity {
                 error: error
             };
         }
+    }
 
+    /**
+     * Verify JWT token (access or refresh).
+     * @param {string} token
+     * @param {boolean} isRefreshToken
+     * @returns {Promise<object|false>}
+     */
+    async verifyJwtToken(token, isRefreshToken = false) {
+        try {
+            const secretKey = isRefreshToken
+                ? (process.env.JWT_REFRESH_SECRET_KEY || process.env.JWT_SECRET_KEY)
+                : process.env.JWT_SECRET_KEY;
+
+            return jwt.verify(token, secretKey);
+        } catch (error) {
+            return false;
+        }
     }
 }
 

@@ -2,30 +2,18 @@
     "openapi": "3.0.0",
     "info": {
         "title": "Advaiet",
-        "description": "<strong>This is an api doc for advaiet.</strong>",
+        "description": "Advaiet backend API documentation.",
         "version": "1.0.0"
     },
     "servers": [
         {
-            "url": "http://localhost:4200/v1",
+            "url": "http://localhost:4444/v1",
             "description": "Local server"
         }
     ],
     "security": [
         {
             "ApiKeyAuth": []
-        },
-        {
-            "DeviceId": []
-        },
-        {
-            "DeviceType": []
-        },
-        {
-            "DeviceToken": []
-        },
-        {
-            "AccessToken": []
         }
     ],
     "paths": {
@@ -37,6 +25,21 @@
         "/verifyOtp": {
             "post": {
                 "$ref": "././auth/authPath.json#/components/verify-otp"
+            }
+        },
+        "/verifySocial": {
+            "post": {
+                "$ref": "././auth/authPath.json#/components/verify-social"
+            }
+        },
+        "/refreshToken": {
+            "post": {
+                "$ref": "././auth/authPath.json#/components/refresh-token"
+            }
+        },
+        "/signUp": {
+            "post": {
+                "$ref": "././auth/authPath.json#/components/sign-up"
             }
         },
         "/getCountryList": {
@@ -53,11 +56,6 @@
             "get": {
                 "$ref": "././auth/authPath.json#/components/get-districts-list"
             }
-        },
-        "/signUp": {
-            "post": {
-                "$ref": "././auth/authPath.json#/components/sign-up"
-            }
         }
     },
     "tags": {
@@ -69,31 +67,13 @@
                 "type": "apiKey",
                 "in": "header",
                 "name": "api-key",
-                "description": "Example value: yO0KXuD3lfH8/fR0zyfh4R6?xg-T6F8pcU5SHBbTRdqwPWsDkBkv=4pQy91ZnCUGyK6LrrK=LFXJd!6!hR3QB!k?N"
-            },
-            "DeviceId": {
-                "type": "apiKey",
-                "in": "header",
-                "name": "device-id",
-                "description": "Example value: 12345"
-            },
-            "DeviceType": {
-                "type": "apiKey",
-                "in": "header",
-                "name": "device-type",
-                "description": "Example value: (1:android, 2:iOS, 3:web)"
-            },
-            "DeviceToken": {
-                "type": "apiKey",
-                "in": "header",
-                "name": "device-token",
-                "description": "Example value: abcxyz"
+                "description": "API access key required on all endpoints."
             },
             "AccessToken": {
                 "type": "apiKey",
                 "in": "header",
                 "name": "access-token",
-                "description": "Example value: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoicGVuUmU3IiwidXNlcl90eXBlIjoxLCJkZXZpY2VfaWQiOiIxMjM0NSIsImlhdCI6MTY5Mjk1NzU0OSwiZXhwIjoxNzAwNzMzNTQ5fQ.DRAjAPv6V0VpNJav78IvoBZb8uhIklyoRcgXSQnx06o"
+                "description": "JWT access token for protected endpoints."
             }
         }
     }

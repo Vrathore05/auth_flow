@@ -5,13 +5,11 @@
 exports.up = function(knex) {
   return knex.schema.createTable('users', function(table) {
     table.increments('id').primary().comment("primary key");
+    table.specificType('title', 'char(6)').nullable();
     table.string('first_name', 20);
     table.string('middle_name', 20).nullable();
     table.string('last_name', 20).nullable();
     table.string('email', 100).nullable();
-    table.string('image', 100).nullable();
-    table.specificType('title', 'char(6)').nullable();
-    table.specificType('language', 'char(6)').defaultTo("en");
     table.string('dial_code', 6).nullable();
     table.string('phone_number', 20).nullable();
     table.string('phone_country_code', 6).nullable();
@@ -64,6 +62,10 @@ exports.up = function(knex) {
       .defaultTo(false)
       .comment('0: Not deleted, 1: deleted');
     table.timestamp('deleted_at').nullable();
+    table.unique(['email'], 'users_email_unique');
+    table.unique(['dial_code', 'phone_number'], 'users_phone_unique');
+    table.unique(['social_id', 'social_type'], 'users_social_unique');
+    table.index(['self_refferal_code'], 'users_self_referral_idx');
   });
 };
 
